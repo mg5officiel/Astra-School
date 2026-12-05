@@ -1,0 +1,21 @@
+services:
+  database:
+    image: postgres:16
+    container_name: astra-school-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-astra_school}
+      POSTGRES_USER: ${POSTGRES_USER:-astra_school}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-local-password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - astra_school_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-astra_school} -d ${POSTGRES_DB:-astra_school}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  astra_school_data:
