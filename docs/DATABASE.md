@@ -6,6 +6,7 @@ Les migrations sont exécutées automatiquement par Flyway au démarrage du back
 
 - `V1__school_core.sql` : établissement, années scolaires, niveaux, séries, matières, classes, élèves, responsables et inscriptions.
 - `V2__finance_and_payments.sql` : types de frais, barèmes, charges individuelles, paiements, affectations, reçus et annulations.
+- `V3__users_roles_and_audit.sql` : utilisateurs, rôles, permissions, sessions de renouvellement et journal d'audit.
 
 Le schéma est conçu pour PostgreSQL 16 ou supérieur.
 
