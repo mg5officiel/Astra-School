@@ -43,11 +43,18 @@ CREATE OR REPLACE FUNCTION validate_student_charge_rules()
 RETURNS TRIGGER AS $$
 DECLARE
     enrollment_status VARCHAR(20);
+    enrollment_year UUID;
+    enrollment_level UUID;
+    schedule_year UUID;
+    schedule_level UUID;
     fee_code VARCHAR(30);
 BEGIN
-    SELECT e.student_status, ft.code
-      INTO enrollment_status, fee_code
+    SELECT e.student_status, e.academic_year_id, sc.class_level_id,
+           fs.academic_year_id, fs.class_level_id, ft.code
+      INTO enrollment_status, enrollment_year, enrollment_level,
+           schedule_year, schedule_level, fee_code
       FROM enrollment e
+      JOIN school_class sc ON sc.id = e.school_class_id
       JOIN fee_schedule fs ON fs.id = NEW.fee_schedule_id
       JOIN fee_type ft ON ft.id = fs.fee_type_id
      WHERE e.id = NEW.enrollment_id;
@@ -56,14 +63,19 @@ BEGIN
         RAISE EXCEPTION 'Inscription ou type de frais introuvable';
     END IF;
 
-    IF fee_code = 'SCOLARITE' AND enrollment_status <> 'NON_REGULIER' THEN
-        RAISE EXCEPTION 'Les frais de scolarité concernent uniquement les élèves non réguliers'
+    IF enrollment_year <> schedule_year THEN
+        RAISE EXCEPTION 'Le barème de frais ne correspond pas à l''année scolaire de l''inscription'
             USING ERRCODE = 'check_violation';
     END IF;
 
-    IF fee_code IN ('TENUE_SCOLAIRE', 'MASSE_GARANTIE') THEN
-        -- Ces frais sont autorisés pour les deux statuts d'élèves.
-        RETURN NEW;
+    IF schedule_level IS NOT NULL AND schedule_level <> enrollment_level THEN
+        RAISE EXCEPTION 'Le barème de frais ne correspond pas au niveau de la classe'
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF fee_code = 'SCOLARITE' AND enrollment_status <> 'NON_REGULIER' THEN
+        RAISE EXCEPTION 'Les frais de scolarité concernent uniquement les élèves non réguliers'
+            USING ERRCODE = 'check_violation';
     END IF;
 
     RETURN NEW;
@@ -121,3 +133,80 @@ INSERT INTO fee_type (code, label, description) VALUES
     ('SCOLARITE', 'Frais de scolarité', 'À appliquer uniquement aux élèves non réguliers'),
     ('TENUE_SCOLAIRE', 'Tenue scolaire', 'À appliquer à tous les élèves'),
     ('MASSE_GARANTIE', 'Masse de garantie', 'À appliquer à tous les élèves');
+
+
+-- Empêche de reclasser un élève en régulier tant qu'une charge de scolarité
+-- existe sur son inscription. Il faut d'abord corriger/annuler cette charge.
+CREATE OR REPLACE FUNCTION protect_enrollment_financial_status()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.student_status = 'REGULIER' AND OLD.student_status <> 'REGULIER'
+       AND EXISTS (
+           SELECT 1
+             FROM student_charge ch
+             JOIN fee_schedule fs ON fs.id = ch.fee_schedule_id
+             JOIN fee_type ft ON ft.id = fs.fee_type_id
+            WHERE ch.enrollment_id = NEW.id
+              AND ft.code = 'SCOLARITE'
+              AND ch.status <> 'CANCELLED'
+       ) THEN
+        RAISE EXCEPTION 'Impossible de rendre cet élève régulier tant qu''une charge de scolarité active existe'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_protect_enrollment_financial_status
+    BEFORE UPDATE OF student_status ON enrollment
+    FOR EACH ROW EXECUTE FUNCTION protect_enrollment_financial_status();
+
+-- Contrôle le cumul des affectations d'un paiement et d'une créance.
+CREATE OR REPLACE FUNCTION validate_payment_allocation()
+RETURNS TRIGGER AS $$
+DECLARE
+    payment_total NUMERIC(14, 2);
+    payment_allocated NUMERIC(14, 2);
+    charge_total NUMERIC(14, 2);
+    charge_allocated NUMERIC(14, 2);
+BEGIN
+    SELECT amount INTO payment_total
+      FROM payment WHERE id = NEW.payment_id AND status = 'CONFIRMED'
+      FOR UPDATE;
+    IF payment_total IS NULL THEN
+        RAISE EXCEPTION 'Le paiement doit être confirmé avant affectation';
+    END IF;
+
+    SELECT amount_due INTO charge_total
+      FROM student_charge WHERE id = NEW.student_charge_id
+      FOR UPDATE;
+    IF charge_total IS NULL THEN
+        RAISE EXCEPTION 'La charge scolaire est introuvable';
+    END IF;
+
+    SELECT COALESCE(SUM(amount_allocated), 0)
+      INTO payment_allocated
+      FROM payment_allocation
+     WHERE payment_id = NEW.payment_id
+       AND (TG_OP = 'INSERT' OR (payment_id, student_charge_id) <> (OLD.payment_id, OLD.student_charge_id));
+
+    SELECT COALESCE(SUM(amount_allocated), 0)
+      INTO charge_allocated
+      FROM payment_allocation
+     WHERE student_charge_id = NEW.student_charge_id
+       AND (TG_OP = 'INSERT' OR (payment_id, student_charge_id) <> (OLD.payment_id, OLD.student_charge_id));
+
+    IF payment_allocated + NEW.amount_allocated > payment_total THEN
+        RAISE EXCEPTION 'Le total affecté dépasse le montant du paiement';
+    END IF;
+    IF charge_allocated + NEW.amount_allocated > charge_total THEN
+        RAISE EXCEPTION 'Le total encaissé dépasse le montant de la charge';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_validate_payment_allocation
+    BEFORE INSERT OR UPDATE ON payment_allocation
+    FOR EACH ROW EXECUTE FUNCTION validate_payment_allocation();
