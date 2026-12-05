@@ -166,35 +166,53 @@ CREATE OR REPLACE FUNCTION validate_payment_allocation()
 RETURNS TRIGGER AS $$
 DECLARE
     payment_total NUMERIC(14, 2);
+    payment_enrollment UUID;
     payment_allocated NUMERIC(14, 2);
     charge_total NUMERIC(14, 2);
+    charge_enrollment UUID;
     charge_allocated NUMERIC(14, 2);
 BEGIN
-    SELECT amount INTO payment_total
+    SELECT amount, enrollment_id INTO payment_total, payment_enrollment
       FROM payment WHERE id = NEW.payment_id AND status = 'CONFIRMED'
       FOR UPDATE;
     IF payment_total IS NULL THEN
         RAISE EXCEPTION 'Le paiement doit être confirmé avant affectation';
     END IF;
 
-    SELECT amount_due INTO charge_total
+    SELECT amount_due, enrollment_id INTO charge_total, charge_enrollment
       FROM student_charge WHERE id = NEW.student_charge_id
       FOR UPDATE;
     IF charge_total IS NULL THEN
         RAISE EXCEPTION 'La charge scolaire est introuvable';
     END IF;
 
-    SELECT COALESCE(SUM(amount_allocated), 0)
-      INTO payment_allocated
-      FROM payment_allocation
-     WHERE payment_id = NEW.payment_id
-       AND (TG_OP = 'INSERT' OR (payment_id, student_charge_id) <> (OLD.payment_id, OLD.student_charge_id));
+    IF payment_enrollment <> charge_enrollment THEN
+        RAISE EXCEPTION 'Un paiement ne peut être affecté qu''aux charges de la même inscription';
+    END IF;
 
-    SELECT COALESCE(SUM(amount_allocated), 0)
-      INTO charge_allocated
-      FROM payment_allocation
-     WHERE student_charge_id = NEW.student_charge_id
-       AND (TG_OP = 'INSERT' OR (payment_id, student_charge_id) <> (OLD.payment_id, OLD.student_charge_id));
+    IF TG_OP = 'UPDATE' THEN
+        SELECT COALESCE(SUM(amount_allocated), 0)
+          INTO payment_allocated
+          FROM payment_allocation
+         WHERE payment_id = NEW.payment_id
+           AND NOT (payment_id = OLD.payment_id AND student_charge_id = OLD.student_charge_id);
+
+        SELECT COALESCE(SUM(amount_allocated), 0)
+          INTO charge_allocated
+          FROM payment_allocation
+         WHERE student_charge_id = NEW.student_charge_id
+           AND NOT (payment_id = OLD.payment_id AND student_charge_id = OLD.student_charge_id);
+    ELSE
+        SELECT COALESCE(SUM(amount_allocated), 0)
+          INTO payment_allocated
+          FROM payment_allocation
+         WHERE payment_id = NEW.payment_id;
+
+        SELECT COALESCE(SUM(amount_allocated), 0)
+          INTO charge_allocated
+          FROM payment_allocation
+         WHERE student_charge_id = NEW.student_charge_id;
+    END IF;
 
     IF payment_allocated + NEW.amount_allocated > payment_total THEN
         RAISE EXCEPTION 'Le total affecté dépasse le montant du paiement';
