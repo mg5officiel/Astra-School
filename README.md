@@ -1,96 +1,51 @@
 # Astra-School
 
-Application web de gestion scolaire conçue pour les lycées maliens.
+Application de gestion scolaire conçue pour **un seul lycée privé d'enseignement secondaire général au Mali**, avec fonctionnement sans Internet sur le réseau local de l'établissement.
 
-## Objectif
+## Objectifs
 
-Fournir aux établissements un outil simple pour gérer les élèves, les classes, les présences, les notes, les paiements et les accès des utilisateurs. La première version privilégie les fonctionnalités essentielles et une architecture facile à maintenir.
+Astra-School centralise les dossiers des élèves, les inscriptions, la vie scolaire, les notes, les bulletins et les opérations financières. L'application est conçue pour être simple à utiliser par le personnel de l'établissement et évolutive sans complexité multi-établissements.
 
 ## Stack technique
 
-- **Backend :** Java, Spring Boot, Spring Security, API REST
-- **Frontend :** React, TypeScript, Vite, Tailwind CSS, Lucide React
-- **Base de données :** PostgreSQL
-- **Authentification :** JWT
-- **Architecture :** monolithe modulaire
+- **Backend :** Java 21, Spring Boot 3.5, Spring Security, API REST.
+- **Frontend :** React 18, TypeScript, Vite, Tailwind CSS, Lucide React.
+- **Base de données :** PostgreSQL 16+.
+- **Migrations :** Flyway.
+- **Architecture :** monolithe modulaire, serveur local central et postes clients sur LAN.
 
-## Périmètre fonctionnel initial
+## Règles métier financières confirmées
 
-1. Authentification et gestion des utilisateurs
-2. Gestion des élèves et de leurs inscriptions
-3. Gestion des années scolaires, niveaux, classes et séries
-4. Gestion des enseignants et du personnel
-5. Suivi des présences, absences et retards
-6. Saisie des notes et calcul des moyennes
-7. Suivi simple des frais scolaires et paiements
-8. Tableau de bord et rapports essentiels
+| Frais | Élève régulier | Élève non régulier |
+|---|---|---|
+| Scolarité | Non applicable | Applicable |
+| Tenue scolaire | Applicable | Applicable |
+| Masse de garantie | Applicable | Applicable |
 
-Les niveaux, séries, matières, coefficients et années scolaires doivent être configurables par établissement. Les règles de calcul des moyennes et bulletins seront définies selon les paramètres pédagogiques retenus par le lycée, sans imposer arbitrairement une formule unique.
+Les tarifs sont paramétrables par année scolaire et éventuellement par niveau. Les paiements partiels, les reçus, les soldes et les annulations tracées sont prévus.
 
-## Rôles de départ
+## Identité de l'établissement et bulletins
 
-- **ADMIN** : configuration et administration de l'application
-- **DIRECTEUR** : supervision et consultation des données de l'établissement
-- **SECRETAIRE** : inscriptions et dossiers des élèves
-- **SURVEILLANT** : présences, absences et retards
-- **COMPTABLE** : frais scolaires, paiements et reçus
-- **ENSEIGNANT** : saisie des notes et suivi pédagogique
+Les informations de l'établissement (nom, logo, devise, adresse, contacts, Académie d'Enseignement, CAP et autres mentions) sont paramétrables. Les bulletins finalisés conservent un instantané de leur en-tête pour préserver les documents historiques.
 
-Les autorisations seront contrôlées côté backend. Masquer une page dans React ne constitue pas une protection suffisante.
+## Fonctionnement local
 
-## Structure cible du dépôt
+Le serveur de l'établissement héberge l'API, PostgreSQL et les fichiers. Les postes accèdent à l'application par navigateur via le réseau local. Internet n'est pas requis pour les opérations courantes. Si le serveur ou le LAN est indisponible, les opérations sur la base centrale sont interrompues : aucune synchronisation locale différée n'est prétendue.
 
-```text
-Astra-School/
-├── backend/
-│   ├── src/main/java/.../
-│   │   ├── config/
-│   │   ├── controller/
-│   │   ├── dto/
-│   │   ├── entity/
-│   │   ├── repository/
-│   │   ├── security/
-│   │   ├── service/
-│   │   └── exception/
-│   └── src/main/resources/
-└── frontend/
-    └── src/
-        ├── api/
-        ├── components/
-        ├── layouts/
-        ├── pages/
-        ├── routes/
-        ├── types/
-        └── utils/
+## Documentation
+
+- [Cahier des charges](docs/CAHIER_DES_CHARGES.md)
+- [Architecture technique](docs/ARCHITECTURE.md)
+- [Modèle de données](docs/DATABASE.md)
+
+## Démarrage de la base locale
+
+```bash
+docker compose up -d database
 ```
 
-## Principes de conception
-
-- Interface en français et adaptée aux écrans mobiles et ordinateurs.
-- Données propres à un établissement dans la première version.
-- Contrôle des rôles et permissions côté serveur.
-- Validation des données côté frontend et backend.
-- Pas de suppression physique des données scolaires sensibles sans règle métier explicite.
-- Configuration par variables d'environnement ; aucun secret ne doit être versionné.
-- Prévoir un fonctionnement sur réseau local. Le mode hors ligne complet et la synchronisation seront étudiés séparément avant d'être annoncés comme disponibles.
-
-## Plan de réalisation
-
-### Phase 1 — Fondations
-Structure du backend et du frontend, configuration PostgreSQL, gestion des erreurs, authentification et rôles.
-
-### Phase 2 — Scolarité
-Années scolaires, classes, séries, matières, élèves et inscriptions.
-
-### Phase 3 — Vie scolaire et pédagogie
-Présences, notes, calcul des moyennes et bulletins.
-
-### Phase 4 — Comptabilité simple
-Frais scolaires, paiements, reçus et suivi des soldes.
-
-### Phase 5 — Finalisation
-Tableaux de bord, tests, documentation et préparation au déploiement.
+Configurer ensuite les variables de connexion PostgreSQL du backend. Remplacer les mots de passe d'exemple avant toute utilisation réelle.
 
 ## État du projet
 
-Le dépôt démarre avec cette spécification. Les fonctionnalités seront développées progressivement et validées par étapes.
+Le dépôt est en phase de fondation. Les migrations initiales du modèle scolaire et financier sont en place ; l'authentification, les écrans métier et les tests d'intégration restent à développer et valider.
