@@ -98,3 +98,16 @@ Un serveur dédié, un routeur/switch et un onduleur sont recommandés. Le front
 ## Limite importante
 
 « Hors ligne » signifie ici sans accès Internet, mais avec le serveur local et le réseau de l'établissement disponibles. La panne du serveur ou du LAN interrompt les opérations nécessitant la base centrale ; aucune synchronisation multi-postes différée n'est supposée dans cette architecture.
+
+
+## Authentification et contrôle d'accès
+
+- L'API utilise une authentification stateless : identifiant/mot de passe à la connexion, puis jeton d'accès JWT Bearer.
+- Les mots de passe sont vérifiés avec BCrypt (facteur de coût 12). Les mots de passe en clair ne sont jamais stockés.
+- Les jetons d'accès ont une durée courte (15 minutes par défaut, configurable) et leur signature est vérifiée à chaque requête.
+- La clé de signature est obligatoire et doit être fournie par la variable d'environnement `JWT_SECRET` sous forme Base64, avec au moins 32 octets après décodage. Ne jamais la versionner dans Git.
+- Les rôles et permissions associés au compte sont chargés depuis PostgreSQL et ajoutés aux autorités Spring Security. Les contrôles fins doivent être appliqués dans les contrôleurs/services avec `@PreAuthorize` et les codes de permission.
+- Seule la route `POST /api/auth/login` est publique à ce stade ; les autres routes nécessitent un jeton valide.
+- Aucun compte administrateur ni mot de passe par défaut n'est créé par migration SQL. Le mécanisme d'initialisation sécurisée du premier administrateur reste à réaliser avant le premier déploiement.
+
+**État de réalisation :** la connexion et la validation des JWT constituent la première tranche. Le renouvellement/révocation des jetons, la limitation des tentatives, le changement obligatoire du premier mot de passe et l'initialisation du premier administrateur restent à implémenter. Les contrôles métier par permission devront être ajoutés à mesure que les modules API seront développés.
