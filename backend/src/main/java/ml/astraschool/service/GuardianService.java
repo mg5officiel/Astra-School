@@ -23,7 +23,7 @@ public class GuardianService {
     public List<GuardianSummary> list(UUID studentId) {
         ensureStudentExists(studentId);
         return jdbc.query("""
-                SELECT g.id, g.first_name, g.last_name, g.relationship, g.phone,
+                SELECT g.id, g.first_name, g.last_name, sg.relationship, g.phone,
                        g.email, g.address, g.profession, sg.is_primary,
                        sg.receives_notifications
                   FROM student_guardian sg
@@ -54,9 +54,10 @@ public class GuardianService {
         }
         jdbc.update("""
                 INSERT INTO student_guardian
-                    (student_id, guardian_id, is_primary, receives_notifications)
-                VALUES (?, ?, ?, ?)
-                """, studentId, guardianId, request.primary(), request.receivesNotifications());
+                    (student_id, guardian_id, relationship, is_primary, receives_notifications)
+                VALUES (?, ?, ?, ?, ?)
+                """, studentId, guardianId, request.relationship().trim(),
+                request.primary(), request.receivesNotifications());
         audit(actorId, "GUARDIAN_CREATED_AND_LINKED", studentId,
                 "{\"guardianId\":\"" + guardianId + "\"}");
         return guardianId;
@@ -69,14 +70,12 @@ public class GuardianService {
         if (request.primary()) {
             jdbc.update("UPDATE student_guardian SET is_primary = FALSE WHERE student_id = ?", studentId);
         }
-        jdbc.update("""
-                UPDATE legal_guardian SET relationship = ?, updated_at = now() WHERE id = ?
-                """, request.relationship().trim(), guardianId);
         int changed = jdbc.update("""
                 UPDATE student_guardian
-                   SET is_primary = ?, receives_notifications = ?
+                   SET relationship = ?, is_primary = ?, receives_notifications = ?
                  WHERE student_id = ? AND guardian_id = ?
-                """, request.primary(), request.receivesNotifications(), studentId, guardianId);
+                """, request.relationship().trim(), request.primary(),
+                request.receivesNotifications(), studentId, guardianId);
         if (changed != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Responsable introuvable.");
         audit(actorId, "GUARDIAN_LINK_UPDATED", studentId,
                 "{\"guardianId\":\"" + guardianId + "\"}");
