@@ -24,5 +24,6 @@ public record ExamSessionSummary(
         LocalTime endTime,
         String status,
         long candidateCount,
-        String supervisors
+        String supervisors,
+        String instructions
 ) {}
