@@ -134,7 +134,7 @@ public class GradingService {
         result.put("subjects", calculation.subjects());
         result.put("publishable", calculation.publishable());
         result.put("publicationBlockers", calculation.blockers());
-        result.put("formula", "((moyenne_de_classe × 1) + (note_de_composition × 2)) / 3, puis moyenne générale pondérée par les coefficients des disciplines");
+        result.put("formula", formulaDescription(policy(calculation.academicYearId())) + ", puis moyenne générale pondérée par les coefficients des disciplines");
         return result;
     }
 
@@ -193,9 +193,10 @@ public class GradingService {
         content.put("subjectsCounted", calculation.subjectsCounted());
         content.put("subjectsExpected", calculation.subjectsExpected());
         content.put("subjects", calculation.subjects());
-        content.put("classworkWeight", policy(academicYearId).get("classworkWeight"));
-        content.put("compositionWeight", policy(academicYearId).get("compositionWeight"));
-        content.put("calculationMethod", "((MOYENNE_DE_CLASSE × 1) + (COMPOSITION × 2)) / 3");
+        Map<String, Object> gradingPolicy = policy(academicYearId);
+        content.put("classworkWeight", gradingPolicy.get("classworkWeight"));
+        content.put("compositionWeight", gradingPolicy.get("compositionWeight"));
+        content.put("calculationMethod", formulaDescription(gradingPolicy));
         try {
             UUID id = jdbc.queryForObject("""
                     INSERT INTO report_card (
@@ -515,6 +516,16 @@ public class GradingService {
                 "lastName", context.lastName());
         return new AnnualCalculation(context.academicYearId(), context.yearStatus(), student,
                 context.className(), scale, average, available);
+    }
+
+    private String formulaDescription(Map<String, Object> gradingPolicy) {
+        BigDecimal classworkWeight = (BigDecimal) gradingPolicy.get("classworkWeight");
+        BigDecimal compositionWeight = (BigDecimal) gradingPolicy.get("compositionWeight");
+        String classwork = classworkWeight.stripTrailingZeros().toPlainString();
+        String composition = compositionWeight.stripTrailingZeros().toPlainString();
+        String total = classworkWeight.add(compositionWeight).stripTrailingZeros().toPlainString();
+        return "((MOYENNE_DE_CLASSE × " + classwork + ") + (COMPOSITION × "
+                + composition + ")) / " + total;
     }
 
     private UUID enrollmentYear(UUID enrollmentId) {
