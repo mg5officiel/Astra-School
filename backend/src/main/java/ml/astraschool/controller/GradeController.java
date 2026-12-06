@@ -69,7 +69,6 @@ public class GradeController {
                 && actor.getAuthorities().stream().noneMatch(a ->
                 a.getAuthority().equals("ROLE_ADMINISTRATEUR")
                         || a.getAuthority().equals("ROLE_PROVISEUR")
-                        || a.getAuthority().equals("ROLE_CENSEUR")
-                        || a.getAuthority().equals("ROLE_SECRETAIRE"));
+                        || a.getAuthority().equals("ROLE_CENSEUR"));
     }
 }
