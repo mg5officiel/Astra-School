@@ -504,3 +504,16 @@ Les routes `POST /api/pedagogy/report-cards/publish` et `POST /api/pedagogy/repo
 ### Contrôles préalables affichés dans les aperçus
 
 Les prévisualisations indiquent également si un bulletin a déjà été publié pour l'inscription et la période, et si la fiche de l'établissement existe. Pour le trimestre, elles signalent la période non clôturée, l'absence de matière avec moyenne complète exploitable, les notes non validées, les matières incomplètes lorsque la politique l'exige et le minimum de matières non atteint. Pour l'année, elles signalent l'année non clôturée, l'absence de bulletin trimestriel, une publication annuelle déjà existante et l'absence de fiche établissement. Un aperçu sans matière exploitable reste consultable avec une moyenne générale vide et un blocage explicite ; il ne provoque plus une erreur HTTP.
+
+
+## Tableau de contrôle pédagogique
+
+L'onglet « Tableau de contrôle » est affiché aux profils disposant de `GRADE_REVIEW`, `ACADEMIC_PERIOD_READ`, `ASSESSMENT_READ` et `GRADE_READ` (Censeur, Proviseur selon sa matrice de droits et Administrateur). Il consolide les états des évaluations et des notes à partir des routes de lecture existantes :
+
+- `GET /api/pedagogy/assessments?academicYearId={uuid}` pour les évaluations de l'année ;
+- `GET /api/pedagogy/periods?academicYearId={uuid}` pour les trimestres ;
+- `GET /api/pedagogy/assessments/{assessmentId}/grades` pour les listes d'élèves et leurs états de notes.
+
+Le tableau présente les notes non saisies, saisies mais non soumises, soumises au Censeur, validées et rejetées. Il détaille ces volumes par trimestre et par évaluation, avec un accès direct au cahier de notes concerné. Les requêtes de détail sont exécutées par lots limités afin d'éviter de lancer simultanément un grand nombre d'appels.
+
+Ce tableau est un outil de surveillance et non un moteur de clôture automatique : il ne clôture ni période ni évaluation, ne valide aucune note et ne déclare pas un bulletin publiable. Les contrôles de coefficients, de matières attendues, de notes manquantes et de publication restent ceux du service de calcul des bulletins. Les enseignants et la Secrétaire ne reçoivent pas cet écran de pilotage puisqu'il requiert `GRADE_REVIEW`.
