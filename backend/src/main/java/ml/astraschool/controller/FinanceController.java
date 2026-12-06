@@ -63,8 +63,10 @@ public class FinanceController {
 
     @GetMapping("/payments")
     @PreAuthorize("hasAuthority('PAYMENT_READ') or hasAuthority('FINANCE_OVERVIEW')")
-    public List<Map<String, Object>> payments(@RequestParam(required = false) UUID enrollmentId) {
-        return service.payments(enrollmentId);
+    public List<Map<String, Object>> payments(
+            @RequestParam(required = false) UUID enrollmentId,
+            @RequestParam(required = false) UUID academicYearId) {
+        return service.payments(enrollmentId, academicYearId);
     }
 
     @GetMapping("/payments/{id}/receipt")
