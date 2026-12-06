@@ -122,3 +122,16 @@ Les incidents examinés ou annulés sont verrouillés ; aucune suppression physi
 - **Promoteur et Économe** : aucun accès par défaut.
 
 Les contrôles de chevauchement sont réalisés en base pour la classe, l'enseignant et la salle. Un créneau publié est immuable ; son remplacement passe par une annulation motivée et une nouvelle création.
+
+
+## Compositions et examens blancs (V17–V18)
+
+- **Censeur** : `EXAM_READ`, `EXAM_MANAGE` et `EXAM_ATTENDANCE_MANAGE` ; organise les épreuves, désigne les surveillants, publie, clôture et annule les séances.
+- **Proviseur** : `EXAM_READ` pour la supervision.
+- **Surveillant général** : `EXAM_READ` et `EXAM_ATTENDANCE_MANAGE` ; émargement limité aux épreuves pour lesquelles il est désigné.
+- **Secrétaire** : `EXAM_READ` pour les listes et le suivi administratif.
+- **Enseignant** : `EXAM_READ` limité aux épreuves dont il est responsable ou surveillant désigné.
+- **Administrateur** : toutes les permissions.
+- **Promoteur et Économe** : aucun accès par défaut.
+
+Les notes des compositions et examens blancs restent dans les évaluations existantes. Le module d'examens organise les séances, les salles, les surveillants, les listes de candidats et l'émargement.
