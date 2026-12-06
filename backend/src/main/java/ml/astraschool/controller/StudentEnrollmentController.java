@@ -7,6 +7,7 @@ import java.util.UUID;
 import ml.astraschool.dto.students.EnrollmentRequest;
 import ml.astraschool.dto.students.EnrollmentSummary;
 import ml.astraschool.dto.students.EnrollmentTransferRequest;
+import ml.astraschool.dto.students.EnrollmentProgressionRequest;
 import ml.astraschool.dto.students.StudentRequest;
 import ml.astraschool.dto.students.StudentUpdateRequest;
 import ml.astraschool.dto.students.StudentAcademicHistory;
@@ -97,6 +98,15 @@ public class StudentEnrollmentController {
     public Map<String, UUID> createEnrollment(@Valid @RequestBody EnrollmentRequest request,
             @AuthenticationPrincipal SchoolUserDetails actor) {
         return Map.of("id", service.createEnrollment(request, actor.getId()));
+    }
+
+    @PostMapping("/enrollments/{id}/progression")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('ENROLLMENT_MANAGE')")
+    public Map<String, UUID> progressToNextYear(@PathVariable UUID id,
+            @Valid @RequestBody EnrollmentProgressionRequest request,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        return Map.of("id", service.progressToNextYear(id, request, actor.getId()));
     }
 
     @PostMapping("/enrollments/{id}/cancel")
