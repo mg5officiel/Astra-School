@@ -118,6 +118,33 @@ public class GradingService {
         return result;
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Object> getPublished(UUID reportCardId) {
+        return jdbc.query("""
+                SELECT id, enrollment_id, school_period_id, academic_year_id, status,
+                       grade_scale, general_average, header_snapshot::text AS header_snapshot,
+                       content_snapshot::text AS content_snapshot, published_by, published_at
+                  FROM report_card WHERE id = ?
+                """, rs -> {
+            if (!rs.next()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Bulletin introuvable.");
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("id", rs.getObject("id", UUID.class));
+            result.put("enrollmentId", rs.getObject("enrollment_id", UUID.class));
+            result.put("schoolPeriodId", rs.getObject("school_period_id", UUID.class));
+            result.put("academicYearId", rs.getObject("academic_year_id", UUID.class));
+            result.put("status", rs.getString("status"));
+            result.put("gradeScale", rs.getBigDecimal("grade_scale"));
+            result.put("generalAverage", rs.getBigDecimal("general_average"));
+            result.put("headerSnapshot", rs.getString("header_snapshot"));
+            result.put("contentSnapshot", rs.getString("content_snapshot"));
+            result.put("publishedBy", rs.getObject("published_by", UUID.class));
+            result.put("publishedAt", rs.getObject("published_at", java.time.OffsetDateTime.class));
+            return result;
+        }, reportCardId);
+    }
+
     @Transactional
     public UUID publish(UUID enrollmentId, UUID periodId, UUID actorId) {
         Calculation calculation = calculate(enrollmentId, periodId);
@@ -149,7 +176,7 @@ public class GradingService {
             values.put("academyName", rs.getString("academy_name"));
             values.put("capName", rs.getString("cap_name"));
             values.put("country", rs.getString("country"));
-            values.put("additionalInformation", rs.getObject("additional_information"));
+            values.put("additionalInformation", rs.getString("additional_information"));
             return values;
         });
 
