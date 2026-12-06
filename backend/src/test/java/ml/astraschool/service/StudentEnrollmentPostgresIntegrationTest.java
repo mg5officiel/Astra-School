@@ -14,6 +14,11 @@ import javax.sql.DataSource;
 
 import ml.astraschool.dto.students.EnrollmentProgressionRequest;
 import ml.astraschool.dto.students.EnrollmentRequest;
+import ml.astraschool.dto.students.EnrollmentTransferRequest;
+import ml.astraschool.dto.students.EnrollmentCancellationRequest;
+import ml.astraschool.dto.students.StudentDepartureRequest;
+import ml.astraschool.dto.students.GuardianLinkUpdateRequest;
+import ml.astraschool.dto.students.GuardianUpdateRequest;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +35,7 @@ class StudentEnrollmentPostgresIntegrationTest {
 
     private static JdbcTemplate jdbc;
     private static StudentEnrollmentService service;
+    private static GuardianService guardianService;
     private static TransactionTemplate transactions;
 
     @BeforeAll
@@ -52,6 +58,7 @@ class StudentEnrollmentPostgresIntegrationTest {
                 .migrate();
         jdbc = new JdbcTemplate(dataSource);
         service = new StudentEnrollmentService(jdbc);
+        guardianService = new GuardianService(jdbc);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     }
 
@@ -219,6 +226,140 @@ class StudentEnrollmentPostgresIntegrationTest {
         assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*)::int FROM enrollment WHERE school_class_id = ? AND status = 'ACTIVE'",
                 Integer.class, targetClass));
+    }
+
+
+    @Test
+    void classTransferPersistsHistoryAndAudit() {
+        UUID year = createYear("OPEN");
+        UUID from = createClass(year, "10E", null);
+        UUID to = createClass(year, "10E", null);
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID enrollment = createRawEnrollment(student, year, from, "MOVE-" + token(), actor);
+        transactions.execute(status -> {
+            service.transfer(enrollment, new EnrollmentTransferRequest(to, "Réorganisation"), actor);
+            return null;
+        });
+        assertEquals(to, jdbc.queryForObject("SELECT school_class_id FROM enrollment WHERE id = ?", UUID.class, enrollment));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*)::int FROM enrollment_class_history WHERE enrollment_id = ?", Integer.class, enrollment));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*)::int FROM audit_log WHERE action = 'ENROLLMENT_TRANSFERRED' AND entity_id = ?", Integer.class, enrollment.toString()));
+    }
+
+    @Test
+    void fullDestinationRejectsTransferWithoutChangingSource() {
+        UUID year = createYear("OPEN");
+        UUID from = createClass(year, "10E", null);
+        UUID to = createClass(year, "10E", 1);
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID enrollment = createRawEnrollment(student, year, from, "MOVE-FULL-" + token(), actor);
+        createRawEnrollment(createStudent(), year, to, "OCCUPIED-" + token(), actor);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () ->
+                transactions.execute(status -> {
+                    service.transfer(enrollment, new EnrollmentTransferRequest(to, "Classe complète"), actor);
+                    return null;
+                }));
+        assertEquals(409, error.getStatusCode().value());
+        assertEquals(from, jdbc.queryForObject("SELECT school_class_id FROM enrollment WHERE id = ?", UUID.class, enrollment));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*)::int FROM enrollment_class_history WHERE enrollment_id = ?", Integer.class, enrollment));
+    }
+
+    @Test
+    void cancellationIsAuditedAndCannotBeSilentlyReactivated() {
+        UUID year = createYear("OPEN");
+        UUID classId = createClass(year, "10E", null);
+        UUID actor = createActor();
+        UUID enrollment = createRawEnrollment(createStudent(), year, classId, "CANCEL-" + token(), actor);
+        transactions.execute(status -> {
+            service.cancelEnrollment(enrollment, new EnrollmentCancellationRequest("Erreur de saisie"), actor);
+            return null;
+        });
+        assertEquals("CANCELLED", jdbc.queryForObject("SELECT status FROM enrollment WHERE id = ?", String.class, enrollment));
+        assertEquals("Erreur de saisie", jdbc.queryForObject("SELECT reason FROM enrollment_cancellation WHERE enrollment_id = ?", String.class, enrollment));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE enrollment SET status = 'ACTIVE' WHERE id = ?", enrollment));
+    }
+
+    @Test
+    void externalDepartureUpdatesStudentEnrollmentAndLifecycleHistory() {
+        UUID year = createYear("OPEN");
+        UUID classId = createClass(year, "10E", null);
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID enrollment = createRawEnrollment(student, year, classId, "LEAVE-" + token(), actor);
+        transactions.execute(status -> {
+            service.recordDeparture(student, new StudentDepartureRequest(
+                    StudentDepartureRequest.DepartureType.EXTERNAL_TRANSFER,
+                    "Déménagement familial", "Lycée de destination", LocalDate.of(2026, 12, 1)), actor);
+            return null;
+        });
+        assertEquals("TRANSFERRED", jdbc.queryForObject("SELECT status FROM student WHERE id = ?", String.class, student));
+        assertEquals("TRANSFERRED", jdbc.queryForObject("SELECT status FROM enrollment WHERE id = ?", String.class, enrollment));
+        assertEquals(1, service.lifecycleEvents(student).size());
+        assertEquals("EXTERNAL_TRANSFER", service.lifecycleEvents(student).get(0).eventType());
+        assertEquals("Lycée de destination", service.lifecycleEvents(student).get(0).destinationSchool());
+    }
+
+    @Test
+    void archivalRequiresNoActiveEnrollmentAndIsTerminal() {
+        UUID year = createYear("OPEN");
+        UUID classId = createClass(year, "10E", null);
+        UUID actor = createActor();
+        UUID activeStudent = createStudent();
+        createRawEnrollment(activeStudent, year, classId, "ARCHIVE-ACTIVE-" + token(), actor);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () ->
+                transactions.execute(status -> {
+                    service.archiveStudent(activeStudent, "Archivage", actor);
+                    return null;
+                }));
+        assertEquals(409, error.getStatusCode().value());
+
+        UUID archivedStudent = createStudent();
+        UUID oldEnrollment = createRawEnrollment(archivedStudent, year, classId, "ARCHIVE-OLD-" + token(), actor);
+        transactions.execute(status -> {
+            service.cancelEnrollment(oldEnrollment, new EnrollmentCancellationRequest("Dossier clôturé"), actor);
+            return null;
+        });
+        transactions.execute(status -> {
+            service.archiveStudent(archivedStudent, "Fin de conservation", actor);
+            return null;
+        });
+        assertEquals("ARCHIVED", jdbc.queryForObject("SELECT status FROM student WHERE id = ?", String.class, archivedStudent));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*)::int FROM student_lifecycle_event WHERE student_id = ? AND event_type = 'ARCHIVAL'", Integer.class, archivedStudent));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE student SET status = 'ACTIVE' WHERE id = ?", archivedStudent));
+    }
+
+    @Test
+    void guardianRelationshipIsSpecificToEachStudentAndUnlinkKeepsGuardianRecord() {
+        UUID actor = createActor();
+        UUID first = createStudent();
+        UUID second = createStudent();
+        UUID guardian = jdbc.queryForObject("""
+                INSERT INTO legal_guardian(first_name, last_name, relationship, phone)
+                VALUES ('Amadou', 'Traoré', 'Parent', '70000000') RETURNING id
+                """, UUID.class);
+        jdbc.update("""
+                INSERT INTO student_guardian(student_id, guardian_id, relationship, is_primary, receives_notifications)
+                VALUES (?, ?, 'Père', TRUE, TRUE), (?, ?, 'Tuteur', TRUE, FALSE)
+                """, first, guardian, second, guardian);
+        transactions.execute(status -> {
+            guardianService.updateLink(second, guardian, new GuardianLinkUpdateRequest("Oncle", true, true), actor);
+            guardianService.updateGuardian(first, guardian,
+                    new GuardianUpdateRequest("Mamadou", "Traoré", "71112233", null, "Bamako", "Commerçant"), actor);
+            return null;
+        });
+        assertEquals("Père", guardianService.list(first).get(0).relationship());
+        assertEquals("Oncle", guardianService.list(second).get(0).relationship());
+        assertEquals("Mamadou", guardianService.list(second).get(0).firstName());
+        transactions.execute(status -> {
+            guardianService.unlink(first, guardian, actor);
+            return null;
+        });
+        assertEquals(0, guardianService.list(first).size());
+        assertEquals(1, guardianService.list(second).size());
+        assertEquals(1, jdbc.queryForObject("SELECT count(*)::int FROM legal_guardian WHERE id = ?", Integer.class, guardian));
     }
 
     @Test
