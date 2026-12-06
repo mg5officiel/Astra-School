@@ -118,3 +118,20 @@ Une exclusion proposée ne peut jamais être marquée APPROVED par l'établissem
 L'arrêté n°94-9439/MESSRS-CAB du 30 septembre 1994, publié au Journal officiel du 15 janvier 1995, comporte notamment les règles de passage en 10e et 11e (article 7), de redoublement (articles 8 et 9), d'interdiction du triplement (article 10) et d'exclusion (articles 11 et 15). Le système conserve la validation humaine et la compétence de l'autorité compétente pour toute exclusion définitive.
 
 La vérification du nombre de redoublements antérieurs et des éventuelles décisions particulières (discipline, abandon, épuisement de scolarité, transfert ou orientation) reste une vérification du dossier par le conseil et la direction ; elle ne doit pas être déduite de la seule moyenne annuelle.
+
+
+## Espace de travail « Conseils de classe »
+
+L'interface propose un espace dédié aux délibérations annuelles, accessible aux profils disposant de `ANNUAL_RESULT_READ` et d'un droit de consultation des classes (`ENROLLMENT_READ`, `TEACHER_ASSIGNMENT_READ` ou `CLASS_MANAGE`). Elle consomme les routes existantes de classement, de prévisualisation, de proposition et de revue.
+
+Le parcours est le suivant :
+
+1. Sélectionner une classe de l'année scolaire.
+2. Consulter le classement établi à partir des bulletins annuels publiés ; les ex æquo partagent le même rang.
+3. Ouvrir le dossier d'un élève pour afficher sa moyenne normalisée, les seuils applicables et la recommandation du moteur de règles.
+4. Le Censeur prépare la proposition du conseil avec une motivation écrite (`ANNUAL_DECISION_PROPOSE`).
+5. Le Proviseur examine la proposition et l'approuve, la rejette ou transmet une proposition d'exclusion à l'autorité compétente (`ANNUAL_DECISION_REVIEW`).
+
+Une proposition `PENDING_COUNCIL` doit d'abord être remplacée par une décision explicite du conseil ; elle ne peut pas être approuvée directement. Une proposition d'exclusion ne peut être qu'acceptée pour transmission à l'autorité ou rejetée : l'établissement ne peut pas prononcer lui-même une exclusion définitive. Les commentaires de proposition et de revue sont obligatoires et conservés dans l'audit métier.
+
+L'interface ne crée pas encore de procès-verbal, de convocation ou de document imprimable. Ces documents restent dans le module documentaire différé. Le contrôle de l'historique des redoublements (notamment le risque de triplement) n'est pas encore automatisé : il doit être ajouté avant de considérer la validation du redoublement comme complètement sécurisée.
