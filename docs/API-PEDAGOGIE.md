@@ -57,3 +57,36 @@ La création et les changements de statut sont enregistrés dans `audit_log` ave
 ## Routes à venir
 
 Les routes pour les affectations des enseignants, coefficients, évaluations, saisie des notes, soumission et validation pédagogique seront ajoutées après les tests de ce premier sous-module.
+
+
+## Affectations des enseignants
+
+### Lister les affectations
+
+`GET /api/pedagogy/teacher-assignments?academicYearId={uuid}`
+
+Paramètre optionnel : `schoolClassId`. Permission : `TEACHER_ASSIGNMENT_READ`.
+
+### Créer une affectation
+
+`POST /api/pedagogy/teacher-assignments`
+
+Permission : `TEACHER_ASSIGNMENT_MANAGE`.
+
+```json
+{
+  "academicYearId": "00000000-0000-0000-0000-000000000000",
+  "schoolClassId": "00000000-0000-0000-0000-000000000000",
+  "subjectId": "00000000-0000-0000-0000-000000000000",
+  "teacherUserId": "00000000-0000-0000-0000-000000000000",
+  "weeklyHours": 4
+}
+```
+
+Le compte enseignant doit être actif et porter le rôle `ENSEIGNANT`. La classe doit appartenir à l'année demandée et la matière doit être active. Une affectation déjà utilisée par une évaluation ne peut pas être réattribuée : il faut la désactiver et en créer une nouvelle.
+
+### Désactiver une affectation
+
+`POST /api/pedagogy/teacher-assignments/{id}/deactivate`
+
+Permission : `TEACHER_ASSIGNMENT_MANAGE`. La désactivation est tracée et ne supprime ni les évaluations ni les notes historiques.
