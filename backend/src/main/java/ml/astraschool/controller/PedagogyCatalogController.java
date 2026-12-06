@@ -33,8 +33,15 @@ public class PedagogyCatalogController {
 
     @GetMapping("/classes")
     @PreAuthorize("hasAnyAuthority('CLASS_MANAGE','ENROLLMENT_READ','TEACHER_ASSIGNMENT_READ')")
-    public List<SchoolClassOption> classes(@RequestParam UUID academicYearId) {
-        return catalog.listClasses(academicYearId);
+    public List<SchoolClassOption> classes(@RequestParam UUID academicYearId,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        boolean teacherOnly = actor.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ENSEIGNANT"))
+                && actor.getAuthorities().stream().noneMatch(a ->
+                a.getAuthority().equals("ROLE_ADMINISTRATEUR")
+                        || a.getAuthority().equals("ROLE_PROVISEUR")
+                        || a.getAuthority().equals("ROLE_CENSEUR"));
+        return catalog.listClasses(academicYearId, teacherOnly ? actor.getId() : null);
     }
 
     @PostMapping("/classes")
