@@ -54,3 +54,16 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .pedagogy-modal{width:min(100%,540px)}
 .pedagogy-page .table-wrap{max-height:calc(100vh - 370px);overflow:auto}
 @media(max-width:760px){.pedagogy-page .welcome-row{flex-direction:column}.pedagogy-page .heading-actions{width:100%;flex-wrap:wrap}.pedagogy-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap}.pedagogy-tabs button{white-space:nowrap}.pedagogy-page .table-wrap{max-height:none}}
+
+
+/* Cahier de notes et calendrier pédagogique */
+.gradebook-page{display:grid;gap:16px}
+.gradebook-page .grade-input{display:flex;align-items:center;gap:6px;min-width:150px}
+.gradebook-page .grade-input input{width:82px;min-width:0}
+.gradebook-page .grade-review{display:grid;gap:6px;min-width:180px}
+.gradebook-page .grade-review input{width:100%}
+.gradebook-page .panel-heading-wrap{align-items:center}
+.gradebook-page .panel-heading-wrap select{max-width:320px;min-width:220px}
+.gradebook-page .table-wrap{max-height:calc(100vh - 360px);overflow:auto}
+.gradebook-page .status-pill{white-space:nowrap}
+@media(max-width:760px){.gradebook-page .welcome-row{flex-direction:column}.gradebook-page .heading-actions{width:100%;flex-wrap:wrap}.gradebook-page .panel-heading-wrap{align-items:flex-start;flex-direction:column}.gradebook-page .panel-heading-wrap select{max-width:none;width:100%}.gradebook-page .table-wrap{max-height:none}.gradebook-page .grade-review{min-width:150px}}
