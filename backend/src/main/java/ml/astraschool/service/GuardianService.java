@@ -83,8 +83,9 @@ public class GuardianService {
     }
 
     @Transactional
-    public void updateGuardian(UUID guardianId,
+    public void updateGuardian(UUID studentId, UUID guardianId,
             ml.astraschool.dto.students.GuardianUpdateRequest request, UUID actorId) {
+        ensureLinkExists(studentId, guardianId);
         int changed = jdbc.update("""
                 UPDATE legal_guardian
                    SET first_name = trim(?), last_name = trim(?), relationship = trim(?),
