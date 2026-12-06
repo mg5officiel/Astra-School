@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownLeft, ArrowUpRight, Banknote, BookOpen, CalendarDays,
   Check, ChevronDown, CircleAlert, FileText, GraduationCap, LayoutDashboard,
   LoaderCircle, LogOut, Menu, Plus, ReceiptText, RefreshCw, Search, ShieldCheck,
-  TrendingUp, Users, Wallet, X,
+  TrendingUp, Wallet, X,
 } from 'lucide-react';
 import {
   api, dateLabel, money, type AcademicYear, type Charge, type FeeSchedule,
