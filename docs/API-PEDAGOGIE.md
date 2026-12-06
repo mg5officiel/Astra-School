@@ -13,7 +13,7 @@ Toutes les routes ci-dessous nécessitent un JWT Bearer valide. Les permissions 
 
 Permissions : `CLASS_MANAGE`, `TEACHER_ASSIGNMENT_READ` ou `SUBJECT_CATALOG_READ`.
 
-Retourne les niveaux configurés, les séries actives, les matières actives et les comptes enseignants actifs. Les comptes enseignants sont ceux qui portent le rôle `ENSEIGNANT`.
+Retourne les niveaux configurés, les séries actives et les matières actives. L'annuaire des enseignants est séparé et réservé aux responsables des affectations.
 
 ### Consulter les classes d'une année
 
@@ -79,7 +79,7 @@ Une matière utilisée par une affectation active ou un coefficient actif ne peu
 
 `GET /api/pedagogy/teachers`
 
-Permission : `TEACHER_ASSIGNMENT_READ`.
+Permission : `TEACHER_ASSIGNMENT_MANAGE`.
 
 Retourne uniquement les comptes actifs possédant le rôle `ENSEIGNANT`, avec les informations minimales nécessaires à une affectation.
 
