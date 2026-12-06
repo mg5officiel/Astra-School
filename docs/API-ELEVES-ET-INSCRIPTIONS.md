@@ -222,6 +222,61 @@ Permissions :
 Les statuts `TRANSFERRED`, `WITHDRAWN` et `ARCHIVED` ne peuvent pas être remis à `ACTIVE` par une simple modification du dossier. Une éventuelle réintégration doit faire l'objet d'une procédure administrative dédiée.
 
 
+
+## Historique des redoublements antérieurs
+
+Pour les élèves admis depuis un autre établissement, le dossier doit conserver les redoublements déjà effectués avant leur arrivée dans Astra-School. L'absence d'une entrée ne signifie pas automatiquement qu'il n'y a jamais eu de redoublement : le Secrétariat doit examiner les pièces scolaires et confirmer explicitement que l'historique est complet.
+
+### GET /api/students/{id}/repeat-history
+
+Retourne l'état de vérification, les entrées externes (y compris celles annulées) et le catalogue des niveaux de classe.
+
+Permission : `STUDENT_READ`.
+
+### POST /api/students/{id}/repeat-history
+
+Ajoute un redoublement antérieur effectué dans un autre établissement.
+
+Payload :
+```json
+{
+  "classLevelId": "UUID",
+  "schoolYearLabel": "2023-2024",
+  "previousSchool": "Lycée précédent",
+  "notes": "Redoublement confirmé par le bulletin annuel"
+}
+```
+
+Permission : `STUDENT_REPEAT_HISTORY_MANAGE` (Secrétaire, Proviseur, Administrateur).
+
+Toute nouvelle entrée rouvre automatiquement la vérification. Une même année et un même niveau ne peuvent pas être enregistrés deux fois comme redoublement actif pour le même élève.
+
+### PUT /api/students/{id}/repeat-history/review
+
+Confirme ou rouvre la vérification de l'historique. Une note justificative est obligatoire.
+
+```json
+{ "reviewed": true, "note": "Bulletins et certificat de scolarité antérieurs examinés." }
+```
+
+Permission : `STUDENT_REPEAT_HISTORY_MANAGE`.
+
+### POST /api/students/{id}/repeat-history/{historyId}/void
+
+Annule une entrée erronée sans la supprimer. Le motif est obligatoire. L'annulation rouvre automatiquement la vérification.
+
+```json
+{ "reason": "Entrée enregistrée sur la mauvaise année scolaire." }
+```
+
+Permission : `STUDENT_REPEAT_HISTORY_MANAGE`.
+
+### Contrôle lors d'une approbation de redoublement
+
+Avant d'approuver une proposition `REPEAT`, le backend exige que l'historique soit marqué comme vérifié. Il additionne les redoublements externes actifs et les décisions de redoublement déjà approuvées dans Astra-School, puis applique les limites configurées pour l'année et le niveau concernés. Les entrées annulées, les propositions en attente et les décisions rejetées ne sont pas comptabilisées.
+
+L'ajout ou l'annulation d'une entrée remet l'historique à l'état « à vérifier ». Toutes les opérations sont auditées. La vérification humaine des pièces reste nécessaire : le système ne peut pas déduire seul l'exhaustivité d'un dossier externe.
+
 ## Consultation des classes pour l'interface d'inscription
 
 ### GET /api/school-classes?academicYearId={uuid}
