@@ -14,7 +14,7 @@ Les migrations sont exécutées automatiquement par Flyway au démarrage du back
 - `V8__pedagogical_integrity_hardening.sql` : non-chevauchement des périodes, stabilité des affectations et protections supplémentaires des évaluations et notes.
 - `V9__grade_review_metadata.sql` : conservation de l'identité du réviseur lorsqu'une note est rejetée.
 - `V10__academic_year_permissions.sql` : droits de gestion des années et cohérence entre leur statut et leur indicateur actif.
-- `V11__protect_used_coefficients.sql` : verrouillage des coefficients dès qu'ils ont servi à enregistrer des notes.
+- `V11__protect_used_coefficients.sql` : verrouillage des coefficients dès qu'ils ont servi à enregistrer des notes.\n- `V12__grading_policy_and_report_cards.sql` : règles de calcul par année, publication des bulletins et protection de leur immutabilité.
 
 Le schéma est conçu pour PostgreSQL 16 ou supérieur.
 
@@ -94,3 +94,18 @@ Les barèmes, coefficients, types d'évaluation et périodes restent configurabl
 La table `class_subject_coefficient` conserve un coefficient distinct pour chaque matière, classe et année scolaire. Le coefficient est configurable par le Censeur ; les enseignants et la Secrétaire peuvent consulter les coefficients selon leurs droits.
 
 Une fois qu'une note a été enregistrée dans une évaluation de la matière concernée, le coefficient ne peut plus être modifié ni désactivé. Les coefficients d'une année clôturée sont également immuables. Cette règle évite de recalculer rétroactivement les résultats d'élèves.
+
+
+## Moyennes et bulletins (V12)
+
+`grading_policy` stocke, par année scolaire, le barème de référence, la précision et le mode d'arrondi, le traitement des matières sans note et le nombre minimal de matières à calculer. Une année ne peut plus être reparamétrée après publication d'un bulletin ; une année clôturée est également verrouillée.
+
+Le calcul actuellement livré est volontairement explicite :
+1. chaque note validée est ramenée au barème de référence (`score / max_score × gradeScale`) ;
+2. la moyenne d'une matière est pondérée par les coefficients des évaluations ;
+3. la moyenne générale est pondérée par les coefficients des matières actives de la classe ;
+4. les notes non validées bloquent la publication.
+
+Aucune règle de composition double, moyenne semestrielle/trimestrielle, moyenne annuelle, classement, décision de passage ou mention n'est automatiquement appliquée. Ces règles doivent être paramétrées/confirmées avant leur activation, notamment parce que les textes historiques consultés ne suffisent pas à établir seuls la réglementation actuelle de chaque classe.
+
+`report_card` conserve la moyenne générale, le barème, l'identité du validateur et deux instantanés JSON : l'en-tête de l'établissement et le contenu détaillé du bulletin. La base refuse la publication si la période n'est pas clôturée ou si une note de l'élève dans cette période n'est pas validée. Un bulletin publié ne peut être ni modifié ni supprimé par les opérations SQL ordinaires.
