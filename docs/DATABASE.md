@@ -143,3 +143,13 @@ V15 ajoute :
 - les permissions de consultation, saisie et examen du suivi disciplinaire.
 
 Les présences ne peuvent être enregistrées que pour une inscription active, dans les dates de l'année scolaire et pendant une année ouverte. Les incidents sont rattachés à une inscription annuelle et ne sont jamais supprimés physiquement après leur consignation. Les opérations effectuées via l'API sont tracées dans `audit_log`.
+
+
+## Migration V16 — salles et emplois du temps
+
+V16 ajoute :
+- `timetable_room` : salles physiques, code unique, capacité facultative et état actif ;
+- `timetable_entry` : créneaux hebdomadaires rattachés à une affectation pédagogique, donc à une classe, une matière, un enseignant et une année ;
+- `SCHEDULE_READ` pour la consultation avec périmètre par rôle.
+
+Un créneau est en brouillon, publié ou annulé. Les conflits de classe, d'enseignant et de salle sont vérifiés par trigger PostgreSQL avec verrous transactionnels. Les créneaux publiés ne peuvent pas être modifiés ; ils doivent être annulés avec motif. Les événements sont conservés et audités.
