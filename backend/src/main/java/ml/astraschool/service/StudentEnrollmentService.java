@@ -124,6 +124,27 @@ public class StudentEnrollmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La classe est inactive ou ne correspond pas à l'année scolaire.");
         }
+
+        String targetLevel = jdbc.queryForObject("""
+                SELECT cl.code FROM school_class sc
+                JOIN class_level cl ON cl.id = sc.class_level_id
+                WHERE sc.id = ?
+                """, String.class, request.schoolClassId());
+        boolean externalAdmission = request.previousSchool() != null
+                && !request.previousSchool().isBlank();
+        Boolean hasSchoolHistory = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM enrollment WHERE student_id = ?)
+                """, Boolean.class, request.studentId());
+        if (Boolean.TRUE.equals(hasSchoolHistory)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cet élève possède déjà un parcours dans l'établissement. Utilisez la procédure de passage annuel ou de redoublement.");
+        }
+        if (!"10E".equals(targetLevel) && !externalAdmission) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "L'inscription initiale dans l'établissement se fait en 10e année. Pour une admission venant d'un autre établissement, renseignez previousSchool.");
+        }
+        ensureClassCapacity(request.schoolClassId(), request.academicYearId());
+
         try {
             UUID id = jdbc.queryForObject("""
                     INSERT INTO enrollment (
@@ -170,6 +191,7 @@ public class StudentEnrollmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La classe de destination doit être active et appartenir à la même année scolaire.");
         }
+        ensureClassCapacity(request.targetClassId(), current.yearId());
         jdbc.update("""
                 INSERT INTO enrollment_class_history
                     (enrollment_id, from_class_id, to_class_id, reason, changed_by)
@@ -407,6 +429,34 @@ public class StudentEnrollmentService {
                 rs.getString("destination_school"), rs.getObject("effective_date", LocalDate.class),
                 rs.getString("recorded_by"), rs.getObject("recorded_at", java.time.OffsetDateTime.class)),
                 studentId);
+    }
+
+    private void ensureClassCapacity(UUID classId, UUID academicYearId) {
+        Integer capacity = jdbc.query("""
+                SELECT capacity FROM school_class
+                 WHERE id = ? AND academic_year_id = ? AND is_active = TRUE
+                 FOR UPDATE
+                """, rs -> rs.next() ? rs.getObject("capacity", Integer.class) : null,
+                classId, academicYearId);
+        if (capacity == null) {
+            Boolean classExists = jdbc.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM school_class
+                                   WHERE id = ? AND academic_year_id = ? AND is_active = TRUE)
+                    """, Boolean.class, classId, academicYearId);
+            if (!Boolean.TRUE.equals(classExists)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "La classe n'est plus disponible pour cette affectation.");
+            }
+            return; // Capacité non renseignée : aucune limite numérique configurée.
+        }
+        Integer occupied = jdbc.queryForObject("""
+                SELECT count(*)::int FROM enrollment
+                 WHERE school_class_id = ? AND academic_year_id = ? AND status = 'ACTIVE'
+                """, Integer.class, classId, academicYearId);
+        if (occupied >= capacity) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La classe a atteint sa capacité maximale (" + occupied + "/" + capacity + ").");
+        }
     }
 
     private String nextStudentNumber() {
