@@ -141,6 +141,32 @@ class PedagogyCatalogPostgresIntegrationTest {
         assertFalse(teachers.stream().anyMatch(teacher -> teacher.id().equals(disabledTeacher)));
     }
 
+
+    @Test
+    void teacherClassListContainsOnlyClassesWithTheirActiveAssignments() {
+        UUID actor = createUser("DIRECTEUR");
+        UUID year = createYear("OPEN");
+        UUID level = jdbc.queryForObject("SELECT id FROM class_level WHERE code = '10E'", UUID.class);
+        UUID classA = catalog.createClass(new SchoolClassCreateRequest(year, level, null, "10e A", null), actor);
+        UUID classB = catalog.createClass(new SchoolClassCreateRequest(year, level, null, "10e B", null), actor);
+        UUID teacher = createTeacher();
+        UUID otherTeacher = createTeacher();
+        String code = "MAT" + token().substring(0, 6).toUpperCase();
+        UUID subject = catalog.createSubject(new SubjectCatalogRequest(code, "Mathématiques"), actor);
+        jdbc.update("""
+                INSERT INTO teacher_assignment(academic_year_id, school_class_id, subject_id, teacher_user_id)
+                VALUES (?, ?, ?, ?)
+                """, year, classA, subject, teacher);
+        jdbc.update("""
+                INSERT INTO teacher_assignment(academic_year_id, school_class_id, subject_id, teacher_user_id)
+                VALUES (?, ?, ?, ?)
+                """, year, classB, subject, otherTeacher);
+
+        var visible = catalog.listClasses(year, teacher);
+        assertEquals(1, visible.size());
+        assertEquals(classA, visible.get(0).id());
+    }
+
     @Test
     void catalogEndpointsHaveDedicatedAuthorities() throws Exception {
         var createClass = PedagogyCatalogController.class.getMethod("createClass",
