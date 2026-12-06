@@ -11,7 +11,7 @@ Toutes les routes ci-dessous nécessitent un JWT Bearer valide. Les permissions 
 
 `GET /api/pedagogy/references`
 
-Permissions : `CLASS_MANAGE`, `TEACHER_ASSIGNMENT_READ` ou `SUBJECT_CATALOG_READ`.
+Permissions : `CLASS_MANAGE` ou `SUBJECT_CATALOG_READ`.
 
 Retourne les niveaux configurés, les séries actives et les matières actives. L'annuaire des enseignants est séparé et réservé aux responsables des affectations.
 
@@ -53,7 +53,7 @@ Une classe contenant des inscriptions actives ou des affectations pédagogiques 
 
 `GET /api/pedagogy/subjects`
 
-Permissions : `SUBJECT_CATALOG_READ`, `TEACHER_ASSIGNMENT_READ` ou `SUBJECT_COEFFICIENT_READ`.
+Permissions : `SUBJECT_CATALOG_READ` ou `SUBJECT_CATALOG_MANAGE`.
 
 ### Créer ou modifier une matière
 
