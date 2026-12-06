@@ -216,6 +216,47 @@ public class AnnualDecisionService {
         result.put("repeatMinimum", context.repeatMinimum());
         result.put("ruleAppliedAutomatically", "10E".equals(context.classLevelCode())
                 || "11E".equals(context.classLevelCode()));
+        Integer priorTotal = jdbc.queryForObject("""
+                SELECT (
+                    SELECT count(*) FROM annual_student_decision d
+                    JOIN enrollment e ON e.id = d.enrollment_id
+                    WHERE e.student_id = ? AND d.proposed_outcome = 'REPEAT'
+                      AND d.workflow_status = 'APPROVED'
+                ) + (
+                    SELECT count(*) FROM student_external_repeat_history h
+                    WHERE h.student_id = ? AND h.is_voided = FALSE
+                ) AS total
+                """, Integer.class, context.studentId(), context.studentId());
+        Integer priorSameLevel = jdbc.queryForObject("""
+                SELECT (
+                    SELECT count(*) FROM annual_student_decision d
+                    JOIN enrollment e ON e.id = d.enrollment_id
+                    JOIN school_class sc ON sc.id = e.school_class_id
+                    WHERE e.student_id = ? AND sc.class_level_id = ?
+                      AND d.proposed_outcome = 'REPEAT' AND d.workflow_status = 'APPROVED'
+                ) + (
+                    SELECT count(*) FROM student_external_repeat_history h
+                    WHERE h.student_id = ? AND h.class_level_id = ? AND h.is_voided = FALSE
+                ) AS total
+                """, Integer.class, context.studentId(), context.classLevelId(),
+                context.studentId(), context.classLevelId());
+        Map<String, Object> limits = jdbc.query("""
+                SELECT max_total_repeats, max_repeats_same_level
+                  FROM annual_decision_policy
+                 WHERE academic_year_id = ? AND class_level_id = ?
+                """, rs -> rs.next() ? Map.of(
+                    "maxTotal", rs.getInt("max_total_repeats"),
+                    "maxSameLevel", rs.getInt("max_repeats_same_level")) : Map.of(),
+                context.academicYearId(), context.classLevelId());
+        int maxTotal = (Integer) limits.getOrDefault("maxTotal", 2);
+        int maxSameLevel = (Integer) limits.getOrDefault("maxSameLevel", 1);
+        result.put("repeatHistoryReviewed", context.repeatHistoryReviewed());
+        result.put("previousApprovedRepeats", priorTotal);
+        result.put("previousApprovedRepeatsSameLevel", priorSameLevel);
+        result.put("maxTotalRepeats", maxTotal);
+        result.put("maxRepeatsSameLevel", maxSameLevel);
+        result.put("repeatAllowedByHistory", context.repeatHistoryReviewed()
+                && priorTotal < maxTotal && priorSameLevel < maxSameLevel);
         result.put("note", "La recommandation ne remplace pas la délibération du conseil de classe. Une exclusion définitive ne peut pas être prononcée par l'établissement.");
         return result;
     }
