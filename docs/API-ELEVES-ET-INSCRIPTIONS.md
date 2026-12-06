@@ -226,3 +226,14 @@ Les statuts `TRANSFERRED`, `WITHDRAWN` et `ARCHIVED` ne peuvent pas être remis 
 
 ### GET /api/school-classes?academicYearId={uuid}
 Retourne les classes actives de l'année demandée, avec niveau, série, capacité configurée et effectif actuellement inscrit. Cette route est protégée par `ENROLLMENT_READ`. L'interface utilise ces données pour proposer uniquement des classes de l'année choisie et afficher les places occupées ; le serveur reste responsable du contrôle de capacité au moment de l'inscription ou du transfert.
+
+### Tests d'intégration de la consultation des classes
+
+La suite `SchoolClassQueryPostgresIntegrationTest` s'exécute sur PostgreSQL réel en CI, dans un schéma isolé. Elle vérifie :
+- le filtrage par année scolaire et l'exclusion des classes inactives ;
+- le tri par ordre pédagogique ;
+- la conservation des classes sans série et sans capacité configurée ;
+- le retour du code et du libellé de série lorsqu'ils existent ;
+- le comptage des seules inscriptions actives ;
+- l'obligation de fournir l'identifiant d'année et la protection par `ENROLLMENT_READ` ;
+- l'attribution de cette permission aux profils opérationnels définis dans la matrice.
