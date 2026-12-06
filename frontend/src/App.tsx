@@ -264,7 +264,7 @@ export default function App() {
     setCharges([]); setPayments([]); setSchedules([]); setYears([]);
   }
 
-  if (!session) return <Login onLogin={setSession} />;
+  if (!session) return <Login onLogin={nextSession => { setSession(nextSession); setTab(initialTabFor(nextSession)); }} />;
 
   const activeYear = years.find(y => y.id === yearId);
   const pageTitle = tab === 'students' ? 'Gestion des élèves' : tab === 'pedagogy' ? 'Organisation pédagogique' : tab === 'gradebook' ? 'Périodes, évaluations et notes' : tab === 'council' ? 'Conseils de classe' : tab === 'schoolLife' ? 'Vie scolaire' : tab === 'scheduling' ? 'Emplois du temps et examens' : tab === 'admin' ? 'Administration du logiciel' : (tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble');
