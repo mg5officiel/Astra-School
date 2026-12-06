@@ -58,7 +58,6 @@ public class ExamService {
                   JOIN timetable_room tr ON tr.id = es.room_id
                   LEFT JOIN exam_candidate ec ON ec.exam_session_id = es.id
                  WHERE ta.academic_year_id = ?
-                   AND es.status <> 'CANCELLED'
                    AND a.assessment_type IN ('COMPOSITION', 'EXAMEN_BLANC')
                 """;
         List<Object> args = new ArrayList<>();
@@ -202,6 +201,12 @@ public class ExamService {
         if (!"DRAFT".equals(status)) {
             throw conflict("Seule une épreuve en brouillon peut être modifiée.");
         }
+        UUID existingAssessmentId = jdbc.query("""
+                SELECT assessment_id FROM exam_session WHERE id = ?
+                """, rs -> rs.next() ? rs.getObject(1, UUID.class) : null, sessionId);
+        if (!request.assessmentId().equals(existingAssessmentId)) {
+            throw conflict("Une épreuve ne peut pas être rattachée à une autre évaluation après sa création.");
+        }
         AssessmentContext assessment = assessment(request.assessmentId());
         if (!ExamRules.isPlanifiableType(assessment.type())
                 || !List.of("DRAFT", "OPEN").contains(assessment.assessmentStatus())
@@ -211,10 +216,10 @@ public class ExamService {
         try {
             int changed = jdbc.update("""
                     UPDATE exam_session
-                       SET assessment_id = ?, room_id = ?, exam_date = ?,
+                       SET room_id = ?, exam_date = ?,
                            start_time = ?, end_time = ?, instructions = ?, updated_at = now()
                      WHERE id = ? AND status = 'DRAFT'
-                    """, request.assessmentId(), request.roomId(), assessment.assessmentDate(),
+                    """, request.roomId(), assessment.assessmentDate(),
                     request.startTime(), request.endTime(), request.instructions(), sessionId);
             if (changed == 0) throw conflict("L'épreuve n'est plus modifiable.");
             replaceSupervisors(sessionId, request.supervisorIds(), actorId);
