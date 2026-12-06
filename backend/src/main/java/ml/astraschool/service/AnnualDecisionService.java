@@ -169,7 +169,7 @@ public class AnnualDecisionService {
             result.put("generalAverage", average);
             result.put("gradeScale", scale);
             result.put("averageOnTwenty", onTwenty);
-            result.put("appreciation", appreciation(onTwenty,
+            result.put("appreciation", AnnualDecisionRules.appreciation(onTwenty,
                     rs.getBigDecimal("appreciation_very_good"),
                     rs.getBigDecimal("appreciation_good"),
                     rs.getBigDecimal("appreciation_fairly_good"),
@@ -188,10 +188,8 @@ public class AnnualDecisionService {
         DecisionContext context = decisionContext(enrollmentId);
         BigDecimal onTwenty = context.average().multiply(new BigDecimal("20"))
                 .divide(context.gradeScale(), 4, java.math.RoundingMode.HALF_UP);
-        String recommendation = "10E".equals(context.classLevelCode()) || "11E".equals(context.classLevelCode())
-                ? (onTwenty.compareTo(context.passThreshold()) >= 0 ? "PASS"
-                    : onTwenty.compareTo(context.repeatMinimum()) >= 0 ? "REPEAT" : "EXCLUSION_PROPOSED")
-                : "PENDING_COUNCIL";
+        String recommendation = AnnualDecisionRules.recommendation(
+                context.classLevelCode(), onTwenty, context.passThreshold(), context.repeatMinimum());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("enrollmentId", enrollmentId);
@@ -351,16 +349,6 @@ public class AnnualDecisionService {
                     rs.getBigDecimal("general_average"), rs.getBigDecimal("grade_scale"),
                     rs.getBigDecimal("pass_threshold"), rs.getBigDecimal("repeat_minimum"), student);
         }, enrollmentId);
-    }
-
-    private String appreciation(BigDecimal average, BigDecimal veryGood, BigDecimal good,
-                                BigDecimal fairlyGood, BigDecimal passable, BigDecimal weak) {
-        if (average.compareTo(veryGood) >= 0) return "Très bien";
-        if (average.compareTo(good) >= 0) return "Bien";
-        if (average.compareTo(fairlyGood) >= 0) return "Assez bien";
-        if (average.compareTo(passable) >= 0) return "Passable";
-        if (average.compareTo(weak) >= 0) return "Insuffisant";
-        return "Très insuffisant";
     }
 
     private void audit(UUID actorId, String action, UUID entityId, String detail) {
