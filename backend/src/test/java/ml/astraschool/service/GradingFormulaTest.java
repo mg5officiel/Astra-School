@@ -31,4 +31,17 @@ class GradingFormulaTest {
                 2, RoundingMode.HALF_UP);
         assertEquals(new BigDecimal("14.00"), result);
     }
+
+    @Test
+    void weightedAverageIsUnavailableWhenNoSubjectCanBeCounted() {
+        assertEquals(null, GradingFormula.weightedGeneralAverage(
+                BigDecimal.ZERO, BigDecimal.ZERO, 2, RoundingMode.HALF_UP));
+    }
+
+    @Test
+    void weightedAverageUsesOnlySubjectsWithCompleteAverages() {
+        BigDecimal result = GradingFormula.weightedGeneralAverage(
+                new BigDecimal("42.00"), new BigDecimal("3.00"), 2, RoundingMode.HALF_UP);
+        assertEquals(new BigDecimal("14.00"), result);
+    }
 }
