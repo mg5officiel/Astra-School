@@ -112,3 +112,30 @@ Payload :
 Détache le responsable de cet élève. Le dossier du responsable légal n'est pas supprimé physiquement. L'opération est journalisée.
 
 Permissions : lecture avec `STUDENT_READ`, création/modification/détachement avec `STUDENT_UPDATE`.
+
+
+## Mise à jour des dossiers et parcours scolaire
+
+### PUT /api/students/{id}
+Met à jour les informations personnelles de l'élève. Le matricule et l'identifiant restent inchangés.
+
+### GET /api/students/{id}/academic-history
+Retourne le parcours de l'élève, année par année, avec les classes, le statut d'inscription et les changements de classe horodatés.
+
+## Profil des responsables légaux
+
+### PUT /api/students/{studentId}/guardians/{guardianId}/profile
+Met à jour les coordonnées communes du responsable (nom, prénom, téléphone, e-mail, adresse, profession). La modification exige que le responsable soit bien associé à l'élève indiqué.
+
+Le lien de parenté reste une propriété de l'association élève-responsable : modifier ce lien pour un enfant ne change pas celui des autres enfants du même responsable.
+
+## Annulation d'une inscription
+
+### POST /api/enrollments/{id}/cancel
+Annule une inscription active d'une année scolaire ouverte. Le motif est obligatoire et l'opération est conservée dans `enrollment_cancellation`, avec l'auteur et la date. Une inscription annulée n'est pas réactivable par une simple mise à jour.
+
+## Réinscription annuelle
+
+La réinscription se fait en créant une nouvelle inscription liée à une nouvelle année scolaire ouverte. Le dossier élève et son matricule sont conservés. L'unicité élève/année scolaire interdit les doublons au cours d'une même année.
+
+Les frais ne sont pas générés arbitrairement par cette opération : les barèmes et règles financières de l'année concernée s'appliquent séparément.
