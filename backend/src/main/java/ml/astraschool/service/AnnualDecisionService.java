@@ -303,9 +303,9 @@ public class AnnualDecisionService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Seule une proposition d'exclusion peut être transmise à l'autorité compétente.");
         }
-        if ("PENDING_COUNCIL".equals(outcome) && "APPROVED".equals(status)) {
+        if ("PENDING_COUNCIL".equals(outcome) && !"REJECTED".equals(status)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Le conseil doit d'abord enregistrer une décision explicite pour cette classe.");
+                    "Le conseil doit d'abord enregistrer une décision explicite avant toute approbation ou transmission.");
         }
 
         int updated = jdbc.update("""
