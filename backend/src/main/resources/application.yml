@@ -26,3 +26,5 @@ app:
       # Fournir une clé Base64 aléatoire d'au moins 32 octets via la variable JWT_SECRET.
       secret: ${JWT_SECRET:}
       access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
+      # Jeton temporaire à définir uniquement pour créer le premier administrateur.
+      bootstrap-token: ${ASTRA_BOOTSTRAP_TOKEN:}
