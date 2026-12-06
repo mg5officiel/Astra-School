@@ -54,3 +54,16 @@ Les permissions complémentaires comprennent notamment :
 ## Évolution
 
 Toute modification de la matrice doit être versionnée par migration Flyway et documentée. Les permissions ne doivent pas être attribuées manuellement en production sans audit.
+
+
+## Permissions pédagogiques ajoutées par V7
+
+La migration `V7__pedagogical_foundation.sql` ajoute :
+- `ACADEMIC_PERIOD_READ` / `ACADEMIC_PERIOD_MANAGE` ;
+- `TEACHER_ASSIGNMENT_READ` / `TEACHER_ASSIGNMENT_MANAGE` ;
+- `SUBJECT_COEFFICIENT_READ` / `SUBJECT_COEFFICIENT_MANAGE` ;
+- `ASSESSMENT_READ` / `ASSESSMENT_MANAGE`.
+
+Le Censeur configure les périodes, affectations, coefficients et évaluations. La Secrétaire et les enseignants peuvent saisir les notes avec `GRADE_ENTRY), mais la validation relève du Censeur via `GRADE_REVIEW`. L'enseignant doit être filtré par ses affectations effectives. Le Proviseur dispose de droits de consultation et de supervision.
+
+**Attention :** V7 livre le schéma et les attributions initiales de permissions ; les endpoints, services de contrôle de périmètre, écrans, calculs et bulletins restent à implémenter. Les permissions ne constituent pas à elles seules une API fonctionnelle.
