@@ -12,7 +12,7 @@ Ce module complète les bulletins annuels publiés. Il ne calcule pas de moyenne
 - En 12e, une moyenne d'au moins 10/20 ne crée pas de « passage » automatique : la proposition reste PENDING_COUNCIL. Entre 7/20 et 10/20, une proposition de redoublement est suggérée ; sous 7/20, une proposition d'exclusion peut être transmise.
 - Pour les autres niveaux, le système laisse la décision au conseil de classe sans seuil automatique.
 - Une proposition EXCLUSION_PROPOSED n'est jamais une exclusion définitive. L'établissement peut la transmettre à l'autorité compétente ; la décision définitive relève de l'autorité ministérielle.
-- Le système ne calcule pas encore le nombre historique de redoublements de chaque élève. Avant de valider un redoublement, le conseil et le Proviseur doivent vérifier le dossier scolaire complet, notamment la limite de deux redoublements et l'interdiction du triplement prévues par les textes.
+- Le contrôle automatique utilise les décisions de redoublement approuvées et enregistrées dans Astra-School. Pour un élève admis en cours de cycle depuis un autre établissement, les redoublements antérieurs externes doivent encore être vérifiés et saisis/importés dans son dossier avant de considérer le contrôle comme exhaustif. Le conseil et le Proviseur doivent donc vérifier les pièces scolaires antérieures, notamment la limite totale et l'interdiction du triplement prévues par les textes.
 
 ## Paramétrage des seuils et appréciations
 
@@ -40,11 +40,19 @@ Exemple :
   "appreciationGood": 14,
   "appreciationFairlyGood": 12,
   "appreciationPassable": 10,
-  "appreciationWeak": 7
+  "appreciationWeak": 7,
+  "maxTotalRepeats": 2,
+  "maxRepeatsSameLevel": 1
 }
 ```
 
 Le paramétrage est initialisé pour chaque niveau de classe et chaque année scolaire. Il est verrouillé après publication d'un bulletin annuel pour le niveau concerné ou après clôture de l'année.
+
+Les limites de redoublement sont également configurables par année et niveau :
+- `maxTotalRepeats` : nombre maximal de redoublements approuvés sur le parcours de l'élève (valeur initiale : 2).
+- `maxRepeatsSameLevel` : nombre maximal de redoublements approuvés dans un même niveau (valeur initiale : 1, afin d'empêcher un triplement).
+
+Les valeurs doivent être comprises entre 0 et 10 et la limite par niveau ne peut pas dépasser la limite totale. À l'approbation d'une proposition REPEAT, le backend verrouille temporairement le dossier de l'élève, compte ses décisions REPEAT déjà approuvées, puis refuse l'approbation si l'une des limites est atteinte. Les propositions rejetées, en attente ou transmises à l'autorité ne sont pas comptées comme redoublements approuvés.
 
 ## Classement annuel
 
@@ -134,4 +142,4 @@ Le parcours est le suivant :
 
 Une proposition `PENDING_COUNCIL` doit d'abord être remplacée par une décision explicite du conseil ; elle ne peut pas être approuvée directement. Une proposition d'exclusion ne peut être qu'acceptée pour transmission à l'autorité ou rejetée : l'établissement ne peut pas prononcer lui-même une exclusion définitive. Les commentaires de proposition et de revue sont obligatoires et conservés dans l'audit métier.
 
-L'interface ne crée pas encore de procès-verbal, de convocation ou de document imprimable. Ces documents restent dans le module documentaire différé. Le contrôle de l'historique des redoublements (notamment le risque de triplement) n'est pas encore automatisé : il doit être ajouté avant de considérer la validation du redoublement comme complètement sécurisée.
+L'interface ne crée pas encore de procès-verbal, de convocation ou de document imprimable. Ces documents restent dans le module documentaire différé. Le contrôle des redoublements déjà approuvés dans Astra-School est automatisé au moment de la validation par le Proviseur. L'import structuré des redoublements antérieurs provenant d'un établissement précédent reste à réaliser pour les admissions externes.
