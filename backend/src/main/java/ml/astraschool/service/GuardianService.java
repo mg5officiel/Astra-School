@@ -83,6 +83,20 @@ public class GuardianService {
     }
 
     @Transactional
+    public void updateGuardian(UUID guardianId,
+            ml.astraschool.dto.students.GuardianUpdateRequest request, UUID actorId) {
+        int changed = jdbc.update("""
+                UPDATE legal_guardian
+                   SET first_name = trim(?), last_name = trim(?), relationship = trim(?),
+                       phone = trim(?), email = ?, address = ?, profession = ?, updated_at = now()
+                 WHERE id = ?
+                """, request.firstName(), request.lastName(), request.relationship(),
+                request.phone(), request.email(), request.address(), request.profession(), guardianId);
+        if (changed != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Responsable légal introuvable.");
+        audit(actorId, "GUARDIAN_UPDATED", guardianId, "{\"guardianId\":\"" + guardianId + "\"}");
+    }
+
+    @Transactional
     public void unlink(UUID studentId, UUID guardianId, UUID actorId) {
         ensureLinkExists(studentId, guardianId);
         jdbc.update("DELETE FROM student_guardian WHERE student_id = ? AND guardian_id = ?",
