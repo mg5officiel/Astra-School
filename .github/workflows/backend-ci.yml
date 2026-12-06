@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Utiliser la référence de branche, pas le SHA de l'événement.
+          ref: feature/fondations-astra-school
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
