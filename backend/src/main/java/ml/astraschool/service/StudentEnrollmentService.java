@@ -242,11 +242,6 @@ public class StudentEnrollmentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "En cas de redoublement, l'élève doit rester dans la même série.");
         }
-        if ("11E".equals(source.sourceLevelCode()) && "PASS".equals(source.proposedOutcome())
-                && !java.util.Objects.equals(source.sourceSeriesCode(), target.seriesCode())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Le passage de 11e en 12e doit conserver la série de l'élève.");
-        }
 
         ensureClassCapacity(request.targetClassId(), request.targetAcademicYearId());
         try {
