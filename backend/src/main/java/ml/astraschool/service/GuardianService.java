@@ -69,6 +69,9 @@ public class GuardianService {
         if (request.primary()) {
             jdbc.update("UPDATE student_guardian SET is_primary = FALSE WHERE student_id = ?", studentId);
         }
+        jdbc.update("""
+                UPDATE legal_guardian SET relationship = ?, updated_at = now() WHERE id = ?
+                """, request.relationship().trim(), guardianId);
         int changed = jdbc.update("""
                 UPDATE student_guardian
                    SET is_primary = ?, receives_notifications = ?
