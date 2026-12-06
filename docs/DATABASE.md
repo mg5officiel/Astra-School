@@ -123,3 +123,13 @@ La migration `V13__official_default_grading_and_annual_bulletins.sql` :
 - rend les bulletins annuels publiés immuables.
 
 Le calcul annuel utilise uniquement les bulletins trimestriels publiés disponibles : un ou deux trimestres peuvent suffire si l'année a été perturbée. Le diviseur est le nombre réel de bulletins disponibles, jamais trois par défaut. Les trimestres absents ne sont pas assimilés à des zéros.
+
+
+## Migration V14 — classements et décisions annuelles
+
+V14 ajoute :
+- `annual_decision_policy` : seuils de passage/redoublement et appréciations par année scolaire et niveau ;
+- `annual_student_decision` : proposition du conseil, statut de validation/transmission, commentaires et acteurs horodatés ;
+- permissions de consultation des résultats, proposition, validation et paramétrage.
+
+Le classement est calculé à partir des seuls bulletins annuels publiés. Les décisions sont liées au bulletin annuel et à l'inscription de la même année. Une décision approuvée ou transmise est verrouillée. Une proposition d'exclusion ne peut pas être approuvée par l'établissement.
