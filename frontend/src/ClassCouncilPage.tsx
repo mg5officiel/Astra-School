@@ -10,6 +10,12 @@ type ResultRow = {
   averageOnTwenty: number; appreciation: string; decisionId: string | null;
   proposedOutcome: string | null; decisionStatus: string | null; publishedAt: string;
 };
+type RepeatPolicy = {
+  academicYearId: string; classLevelId: string; classLevelCode: string; classLevelLabel: string;
+  passThreshold: number; repeatMinimum: number; appreciationVeryGood: number;
+  appreciationGood: number; appreciationFairlyGood: number; appreciationPassable: number;
+  appreciationWeak: number; maxTotalRepeats: number; maxRepeatsSameLevel: number;
+};
 type Preview = {
   enrollmentId: string; student: { studentNumber: string; firstName: string; lastName: string };
   className: string; classLevelCode: string; annualReportCardId: string;
@@ -30,6 +36,11 @@ export default function ClassCouncilPage({ token, permissions, yearId, onNotice 
   const canRead = can('ANNUAL_RESULT_READ');
   const canPropose = can('ANNUAL_DECISION_PROPOSE');
   const canReview = can('ANNUAL_DECISION_REVIEW');
+  const canManagePolicy = can('ANNUAL_DECISION_POLICY_MANAGE');
+  const [repeatPolicy, setRepeatPolicy] = useState<RepeatPolicy | null>(null);
+  const [policyDraft, setPolicyDraft] = useState({ maxTotalRepeats: 2, maxRepeatsSameLevel: 1 });
+  const [policyLoading, setPolicyLoading] = useState(false);
+  const [policySaving, setPolicySaving] = useState(false);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [classId, setClassId] = useState('');
   const [rows, setRows] = useState<ResultRow[]>([]);
@@ -65,8 +76,52 @@ export default function ClassCouncilPage({ token, permissions, yearId, onNotice 
     finally { setLoading(false); }
   }, [yearId, classId, token, canRead]);
 
+  const loadRepeatPolicy = useCallback(async () => {
+    if (!canManagePolicy || !yearId || !classId) { setRepeatPolicy(null); return; }
+    const selectedClass = classes.find(item => item.id === classId);
+    if (!selectedClass) return;
+    setPolicyLoading(true);
+    try {
+      const references = await api<{ classLevels: { id: string; code: string; label: string }[] }>('/pedagogy/references', token);
+      const level = references.classLevels.find(item => item.code === selectedClass.classLevelCode);
+      if (!level) throw new Error('Niveau de classe introuvable dans le catalogue.');
+      const result = await api<RepeatPolicy>(
+        '/pedagogy/annual-decision-policy?academicYearId=' + yearId + '&classLevelId=' + level.id, token);
+      setRepeatPolicy(result);
+      setPolicyDraft({
+        maxTotalRepeats: result.maxTotalRepeats,
+        maxRepeatsSameLevel: result.maxRepeatsSameLevel,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Impossible de charger les limites de redoublement.');
+      setRepeatPolicy(null);
+    } finally { setPolicyLoading(false); }
+  }, [canManagePolicy, yearId, classId, classes, token]);
+
+  async function saveRepeatPolicy() {
+    if (!repeatPolicy || !canManagePolicy
+        || policyDraft.maxTotalRepeats < 0 || policyDraft.maxTotalRepeats > 10
+        || policyDraft.maxRepeatsSameLevel < 0
+        || policyDraft.maxRepeatsSameLevel > policyDraft.maxTotalRepeats) return;
+    setPolicySaving(true); setError('');
+    try {
+      await api('/pedagogy/annual-decision-policy', token, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...repeatPolicy,
+          maxTotalRepeats: Number(policyDraft.maxTotalRepeats),
+          maxRepeatsSameLevel: Number(policyDraft.maxRepeatsSameLevel),
+        }),
+      });
+      onNotice('Limites de redoublement enregistrées pour ce niveau et cette année.');
+      await loadRepeatPolicy();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement des limites impossible.'); }
+    finally { setPolicySaving(false); }
+  }
+
   useEffect(() => { void loadClasses(); }, [loadClasses]);
   useEffect(() => { void loadResults(); setPreview(null); setSelectedEnrollment(''); }, [loadResults]);
+  useEffect(() => { void loadRepeatPolicy(); }, [loadRepeatPolicy]);
 
   async function openPreview(enrollmentId: string) {
     setSelectedEnrollment(enrollmentId); setPreview(null); setError('');
@@ -112,6 +167,26 @@ export default function ClassCouncilPage({ token, permissions, yearId, onNotice 
     {error && <div className="alert alert-error"><CircleAlert size={16}/>{error}<button onClick={() => setError('')} aria-label="Fermer"><X size={15}/></button></div>}
     {loading && <div className="loading-line"><LoaderCircle className="spin" size={16}/> Chargement des résultats et décisions…</div>}
     <section className="panel council-selector"><label>Classe de l’année<select value={classId} onChange={e => setClassId(e.target.value)}><option value="">Choisir une classe</option>{classes.map(x => <option key={x.id} value={x.id}>{x.name} · {x.classLevelLabel}{x.seriesLabel ? ' · ' + x.seriesLabel : ''}</option>)}</select></label></section>
+    {canManagePolicy && <section className="panel council-selector">
+      <div className="panel-heading"><div><h3>Règles de redoublement</h3><p>Paramétrage du niveau sélectionné pour l’année scolaire active. Valeurs initiales : deux redoublements au total et un par niveau.</p></div></div>
+      {policyLoading && <div className="loading-line"><LoaderCircle className="spin" size={16}/> Chargement du paramétrage…</div>}
+      {repeatPolicy && <div className="council-proposal repeat-policy-form">
+        <label>Nombre maximal de redoublements sur le parcours
+          <input type="number" min="0" max="10" step="1" value={policyDraft.maxTotalRepeats}
+            onChange={e => setPolicyDraft(current => ({ ...current, maxTotalRepeats: Number(e.target.value) }))}/>
+        </label>
+        <label>Nombre maximal de redoublements dans un même niveau
+          <input type="number" min="0" max="10" step="1" value={policyDraft.maxRepeatsSameLevel}
+            onChange={e => setPolicyDraft(current => ({ ...current, maxRepeatsSameLevel: Number(e.target.value) }))}/>
+        </label>
+        <p className="rule-note">La limite par niveau doit être inférieure ou égale à la limite totale. Le paramétrage est verrouillé après clôture de l’année ou publication d’un bulletin annuel dans ce niveau.</p>
+        <button className="btn btn-primary" disabled={policySaving || policyLoading
+          || policyDraft.maxTotalRepeats < 0 || policyDraft.maxTotalRepeats > 10
+          || policyDraft.maxRepeatsSameLevel < 0
+          || policyDraft.maxRepeatsSameLevel > policyDraft.maxTotalRepeats}
+          onClick={() => void saveRepeatPolicy()}>{policySaving ? 'Enregistrement…' : 'Enregistrer les limites'}</button>
+      </div>}
+    </section>}
     <div className="overview-metrics council-metrics">
       <div className="report-summary-item"><span>Bulletins annuels classés</span><strong>{rows.length}</strong></div>
       <div className="report-summary-item"><span>Propositions à traiter</span><strong>{pending}</strong></div>
