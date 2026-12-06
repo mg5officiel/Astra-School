@@ -51,6 +51,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 var authentication = new UsernamePasswordAuthenticationToken(
                         user, null, user.getAuthorities());
                 SecurityContextHolder.getContext().setAuthentication(authentication);
+                if (user.mustChangePassword()
+                        && !("POST".equalsIgnoreCase(request.getMethod())
+                        && "/api/auth/change-password".equals(request.getServletPath()))) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                            "Vous devez modifier votre mot de passe avant de continuer.");
+                    return;
+                }
             } catch (JwtException | IllegalArgumentException | AuthenticationException exception) {
                 SecurityContextHolder.clearContext();
                 unauthorized(response);
