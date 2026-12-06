@@ -116,6 +116,7 @@ export default function App() {
   const [cancelTarget, setCancelTarget] = useState<Payment | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [showScheduleForm, setShowScheduleForm] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(() => !!readSession()?.mustChangePassword);
 
   const can = (permission: string) => !!session?.permissions.includes(permission);
   const canReadFinance = can('PAYMENT_READ') || can('FINANCE_OVERVIEW');
@@ -144,7 +145,7 @@ export default function App() {
     } finally { setLoading(false); }
   }, [session, yearId]);
 
-  useEffect(() => { void loadData(); }, [session?.accessToken]);
+  useEffect(() => { void loadData(); }, [loadData]);
 
   const filteredCharges = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -190,6 +191,23 @@ export default function App() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Annulation impossible.'); }
   }
 
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session) return;
+    const data = new FormData(event.currentTarget);
+    const currentPassword = String(data.get('currentPassword') ?? '');
+    const newPassword = String(data.get('newPassword') ?? '');
+    try {
+      await api('/auth/change-password', session.accessToken, {
+        method: 'POST', body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const updated = { ...session, mustChangePassword: false };
+      localStorage.setItem('astra-school-session', JSON.stringify(updated));
+      setSession(updated); setShowPasswordForm(false);
+      setNotice('Mot de passe modifié avec succès.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Modification du mot de passe impossible.'); }
+  }
+
   async function createSchedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!session || !yearId) return;
@@ -232,7 +250,7 @@ export default function App() {
       </nav>
       <div className="sidebar-bottom">
         <div className="local-status"><span className="online-dot" /><div><b>Serveur local</b><small>Connexion active</small></div></div>
-        <div className="profile-row"><div className="profile-avatar">{session.username.slice(0, 1).toUpperCase()}</div><div className="profile-info"><b>{session.username}</b><small>{session.roles.map(r => r.replaceAll('_', ' ')).join(', ')}</small></div><button className="icon-button" onClick={logout} title="Déconnexion" aria-label="Déconnexion"><LogOut size={17} /></button></div>
+        <div className="profile-row"><div className="profile-avatar">{session.username.slice(0, 1).toUpperCase()}</div><div className="profile-info"><b>{session.username}</b><small>{session.roles.map(r => r.replaceAll('_', ' ')).join(', ')}</small></div><button className="icon-button" onClick={() => setShowPasswordForm(true)} title="Modifier le mot de passe" aria-label="Modifier le mot de passe"><ShieldCheck size={16} /></button><button className="icon-button" onClick={logout} title="Déconnexion" aria-label="Déconnexion"><LogOut size={17} /></button></div>
       </div>
     </aside>
 
@@ -249,7 +267,7 @@ export default function App() {
       <div className="page-content">
         {error && <div className="alert alert-error page-alert"><CircleAlert size={17} /><span>{error}</span><button onClick={() => setError('')} aria-label="Fermer"><X size={16} /></button></div>}
         {notice && <div className="alert alert-success page-alert"><Check size={17} /><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Fermer"><X size={16} /></button></div>}
-        {session.mustChangePassword && <div className="alert alert-warning page-alert"><ShieldCheck size={17} /> Votre compte doit modifier son mot de passe avant de poursuivre les opérations.</div>}
+        {session.mustChangePassword && <div className="alert alert-warning page-alert"><ShieldCheck size={17} /><span>Votre compte doit modifier son mot de passe avant de poursuivre les opérations.</span><button className="btn btn-secondary btn-small" onClick={() => setShowPasswordForm(true)}>Modifier maintenant</button></div>}
         {loading && <div className="loading-line"><LoaderCircle className="spin" size={16} /> Actualisation des données…</div>}
 
         {tab === 'overview' && <section>
@@ -298,6 +316,7 @@ export default function App() {
       <footer className="page-footer"><span>Astra-School · Gestion financière</span><span>Mode établissement · Réseau local</span></footer>
     </main>
 
+    {showPasswordForm && <div className="modal-backdrop" role="presentation"><form className="modal-card" onSubmit={changePassword}><div className="modal-head"><div><span className="eyebrow">SÉCURITÉ DU COMPTE</span><h2>Modifier le mot de passe</h2></div>{!session.mustChangePassword && <button type="button" className="icon-button" onClick={() => setShowPasswordForm(false)}><X size={18} /></button>}</div><p className="modal-description">Choisissez un mot de passe d’au moins 12 caractères. Votre mot de passe actuel est requis.</p><label>Mot de passe actuel<input name="currentPassword" type="password" required autoComplete="current-password" /></label><label>Nouveau mot de passe<input name="newPassword" type="password" required minLength={12} maxLength={72} autoComplete="new-password" /></label><div className="modal-actions">{!session.mustChangePassword && <button type="button" className="btn btn-secondary" onClick={() => setShowPasswordForm(false)}>Annuler</button>}<button className="btn btn-primary"><ShieldCheck size={16} /> Enregistrer le nouveau mot de passe</button></div></form></div>}
     {paymentCharge && <PaymentModal charge={paymentCharge} token={session.accessToken} onClose={() => setPaymentCharge(null)} onSuccess={async () => { setPaymentCharge(null); setNotice('Encaissement enregistré et reçu émis.'); await loadData(); }} />}
     {cancelTarget && <div className="modal-backdrop" role="presentation"><form className="modal-card" onSubmit={cancelPayment}><div className="modal-head"><div><span className="eyebrow">OPÉRATION SENSIBLE</span><h2>Annuler le paiement</h2></div><button type="button" className="icon-button" onClick={() => setCancelTarget(null)}><X size={18} /></button></div><div className="alert alert-warning">Cette action conserve le paiement et son reçu, mais le montant ne sera plus comptabilisé dans les soldes.</div><div className="modal-summary"><b>{cancelTarget.payment_number}</b><strong>{money(cancelTarget.amount)}</strong></div><label>Motif obligatoire<textarea name="reason" required minLength={3} maxLength={1000} placeholder="Expliquez la raison de l’annulation…" /></label><div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={() => setCancelTarget(null)}>Retour</button><button className="btn btn-danger">Confirmer l’annulation</button></div></form></div>}
     {showScheduleForm && <div className="modal-backdrop" role="presentation"><form className="modal-card" onSubmit={createSchedule}><div className="modal-head"><div><span className="eyebrow">PARAMÉTRAGE FINANCIER</span><h2>Nouveau barème</h2></div><button type="button" className="icon-button" onClick={() => setShowScheduleForm(false)}><X size={18} /></button></div><p className="modal-description">Ce barème s’appliquera à tous les niveaux. Les frais de scolarité ne seront facturés qu’aux élèves non réguliers.</p><label>Type de frais<select name="feeCode" required><option value="SCOLARITE">Scolarité · Non réguliers uniquement</option><option value="TENUE_SCOLAIRE">Tenue scolaire · Tous les élèves</option><option value="MASSE_GARANTIE">Masse de garantie · Tous les élèves</option></select></label><label>Montant (F CFA)<input name="amount" type="number" min="0.01" step="1" required placeholder="Ex. 150000" /></label><label>Date limite de paiement<input name="dueDate" type="date" /></label><label className="check-label"><input type="checkbox" name="mandatory" defaultChecked /> Frais obligatoires (générés automatiquement)</label><div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={() => setShowScheduleForm(false)}>Annuler</button><button className="btn btn-primary"><Check size={16} /> Créer le barème</button></div></form></div>}
