@@ -23,7 +23,7 @@ public class GuardianService {
     public List<GuardianSummary> list(UUID studentId) {
         ensureStudentExists(studentId);
         return jdbc.query("""
-                SELECT g.id, g.first_name, g.last_name, sg.relationship, g.phone,
+                SELECT g.id, g.first_name, g.last_name, g.relationship, g.phone,
                        g.email, g.address, g.profession, sg.is_primary,
                        sg.receives_notifications
                   FROM student_guardian sg
