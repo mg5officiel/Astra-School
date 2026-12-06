@@ -13,7 +13,7 @@ type QuarterlyPreview = { alreadyPublished: boolean; establishmentConfigured: bo
 type AnnualPeriod = { reportCardId: string; code: string; label: string; sequenceNumber: number; average: number; publishedAt: string };
 type AnnualPreview = { alreadyPublished: boolean; establishmentConfigured: boolean; publicationBlockers: string[]; student: { studentNumber: string; firstName: string; lastName: string }; className: string; gradeScale: number; generalAverage: number | null; availableTrimesters: AnnualPeriod[]; availableTrimesterCount: number; expectedTrimesterCount: number; yearClosed: boolean; publishable: boolean; formula: string };
 type GradingPolicy = { academicYearId: string; gradeScale: number; roundingScale: number; roundingMode: 'HALF_UP' | 'HALF_EVEN' | 'DOWN'; missingGradePolicy: 'EXCLUDE' | 'BLOCK_PUBLICATION'; minimumSubjectCount: number; classworkWeight: number; compositionWeight: number; configured: boolean };
-type Section = 'periods' | 'assessments' | 'grades' | 'policy' | 'reportCards';
+type Section = 'overview' | 'periods' | 'assessments' | 'grades' | 'policy' | 'reportCards';
 
 export default function GradebookPage({ token, permissions, yearId, onNotice }: Props) {
   const can = (p: string) => permissions.includes(p);
@@ -28,12 +28,16 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
   const canManagePolicy = can('GRADING_POLICY_MANAGE');
   const canReadReportCards = can('REPORT_CARD_READ') && can('ENROLLMENT_READ');
   const canPublishReportCards = can('REPORT_CARD_PUBLISH');
-  const [section, setSection] = useState<Section>(canReadPeriods ? 'periods' : canReadAssessments ? 'assessments' : canReadGrades ? 'grades' : 'policy');
+  const canViewPedagogicalOverview = canReadPeriods && canReadAssessments && canReadGrades;
+  const [section, setSection] = useState<Section>(canViewPedagogicalOverview ? 'overview' : canReadPeriods ? 'periods' : canReadAssessments ? 'assessments' : canReadGrades ? 'grades' : canReadPolicy ? 'policy' : 'reportCards');
   const [periods, setPeriods] = useState<Period[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState('');
   const [grades, setGrades] = useState<Grade[]>([]);
+  const [overviewGrades, setOverviewGrades] = useState<Record<string, Grade[]>>({});
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState('');
   const [policy, setPolicy] = useState<GradingPolicy | null>(null);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [selectedEnrollmentId, setSelectedEnrollmentId] = useState('');
@@ -82,13 +86,29 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (section === 'grades') void loadGrades(); }, [section, loadGrades]);
 
+  useEffect(() => {
+    if (section !== 'overview' || !canViewPedagogicalOverview) return;
+    let cancelled = false;
+    setOverviewLoading(true); setOverviewError('');
+    Promise.all(assessments.map(async assessment => {
+      const rows = await api<Grade[]>('/pedagogy/assessments/' + assessment.id + '/grades', token);
+      return [assessment.id, rows] as const;
+    })).then(entries => {
+      if (!cancelled) setOverviewGrades(Object.fromEntries(entries));
+    }).catch(e => {
+      if (!cancelled) setOverviewError(e instanceof Error ? e.message : 'Impossible de charger le tableau de contrôle.');
+    }).finally(() => { if (!cancelled) setOverviewLoading(false); });
+    return () => { cancelled = true; };
+  }, [section, assessments, token, canViewPedagogicalOverview]);
+
   const sections = useMemo(() => [
+    ...(canViewPedagogicalOverview ? [{ id: 'overview' as Section, label: 'Tableau de contrôle' }] : []),
     ...(canReadPeriods ? [{ id: 'periods' as Section, label: 'Périodes scolaires' }] : []),
     ...(canReadAssessments ? [{ id: 'assessments' as Section, label: 'Évaluations' }] : []),
     ...(canReadGrades ? [{ id: 'grades' as Section, label: 'Saisie et contrôle des notes' }] : []),
     ...(canReadPolicy ? [{ id: 'policy' as Section, label: 'Règles de notation' }] : []),
     ...(canReadReportCards ? [{ id: 'reportCards' as Section, label: 'Aperçu des bulletins' }] : []),
-  ], [canReadPeriods, canReadAssessments, canReadGrades]);
+  ], [canReadPeriods, canReadAssessments, canReadGrades, canViewPedagogicalOverview]);
 
   useEffect(() => { if (!sections.some(x => x.id === section) && sections[0]) setSection(sections[0].id); }, [sections, section]);
 
@@ -251,6 +271,60 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     </div>
     {error && <div className="alert alert-error"><CircleAlert size={16}/>{error}<button onClick={() => setError('')} aria-label="Fermer"><X size={15}/></button></div>}
     {loading && <div className="loading-line"><LoaderCircle className="spin" size={16}/> Chargement du suivi pédagogique…</div>}
+
+    {section === 'overview' && <section className="gradebook-overview">
+      <div className="overview-intro panel"><div><div className="eyebrow">PILOTAGE PÉDAGOGIQUE</div><h3>Tableau de contrôle du Censeur</h3><p>Vue consolidée des évaluations, des notes saisies et des validations pour l’année scolaire sélectionnée. Les données proviennent des listes de classe du serveur.</p></div><button className="btn btn-secondary" onClick={() => { setOverviewGrades({}); setSection('overview'); void load(); }}><RefreshCw size={15}/> Actualiser</button></div>
+      {overviewError && <div className="alert alert-error"><CircleAlert size={16}/>{overviewError}</div>}
+      {(overviewLoading || loading) && <div className="loading-line"><LoaderCircle className="spin" size={16}/> Consolidation des notes de toutes les évaluations…</div>}
+      {(() => {
+        const allRows = assessments.flatMap(a => overviewGrades[a.id] ?? []);
+        const total = allRows.length;
+        const validated = allRows.filter(g => g.status === 'VALIDATED').length;
+        const submitted = allRows.filter(g => g.status === 'SUBMITTED').length;
+        const entered = allRows.filter(g => g.status === 'ENTERED').length;
+        const rejected = allRows.filter(g => g.status === 'REJECTED').length;
+        const missing = allRows.filter(g => !g.status).length;
+        const evaluated = Object.keys(overviewGrades).length;
+        const periodsWithAssessments = periods.filter(p => assessments.some(a => a.schoolPeriodId === p.id));
+        return <>
+          <div className="overview-metrics">
+            <Summary label="Évaluations de l’année" value={String(assessments.length)}/>
+            <Summary label="Élèves-évaluations suivis" value={String(total)}/>
+            <Summary label="Notes validées" value={validated + ' / ' + total}/>
+            <Summary label="À examiner" value={String(submitted)}/>
+            <Summary label="À corriger" value={String(rejected)}/>
+            <Summary label="Non saisies" value={String(missing)}/>
+          </div>
+          <section className="panel table-panel"><div className="panel-heading"><div><h3>État des trimestres</h3><p>La clôture d’un trimestre reste une décision du Censeur ; ce tableau indique les éléments à vérifier.</p></div></div>
+            {!periods.length ? <Empty title="Aucun trimestre configuré" detail="Créez les périodes scolaires pour suivre leur avancement."/> : <div className="table-wrap"><table><thead><tr><th>TRIMESTRE</th><th>STATUT</th><th>ÉVALUATIONS</th><th>ÉVALUATIONS CLÔTURÉES</th><th>NOTES VALIDÉES</th><th>À EXAMINER</th><th>À CORRIGER</th><th>NON SAISIES</th></tr></thead><tbody>
+              {periods.filter(p => p.periodType === 'TRIMESTER').map(period => {
+                const items = assessments.filter(a => a.schoolPeriodId === period.id);
+                const rows = items.flatMap(a => overviewGrades[a.id] ?? []);
+                const done = items.filter(a => a.status === 'CLOSED').length;
+                const v = rows.filter(g => g.status === 'VALIDATED').length;
+                const s = rows.filter(g => g.status === 'SUBMITTED').length;
+                const r = rows.filter(g => g.status === 'REJECTED').length;
+                const m = rows.filter(g => !g.status).length;
+                const allLoaded = items.every(a => Object.prototype.hasOwnProperty.call(overviewGrades, a.id));
+                const statusText = period.status === 'CLOSED' ? 'Clôturé' : period.status === 'OPEN' ? 'Ouvert' : 'Planifié';
+                return <tr key={period.id}><td><b className="pedagogy-strong">{period.label}</b><small className="table-sub">{period.code}</small></td><td><Pill status={period.status}/></td><td>{items.length}</td><td>{done} / {items.length}</td><td>{allLoaded ? v + ' / ' + rows.length : '…'}</td><td>{allLoaded ? s : '…'}</td><td>{allLoaded ? r : '…'}</td><td>{allLoaded ? m : '…'}</td></tr>;
+              })}
+            </tbody></table></div>}
+          </section>
+          <section className="panel table-panel"><div className="panel-heading"><div><h3>Évaluations à surveiller</h3><p>{assessments.length} évaluation(s) · {evaluated} liste(s) de classe chargée(s)</p></div></div>
+            {!assessments.length ? <Empty title="Aucune évaluation" detail="Les évaluations apparaîtront après leur création."/> : <div className="table-wrap"><table><thead><tr><th>CLASSE / MATIÈRE</th><th>ÉVALUATION</th><th>TRIMESTRE</th><th>STATUT</th><th>NON SAISIES</th><th>SOUMISES</th><th>VALIDÉES</th><th>REJETÉES</th><th>ACTION</th></tr></thead><tbody>
+              {assessments.map(a => {
+                const rows = overviewGrades[a.id] ?? [];
+                const loaded = Object.prototype.hasOwnProperty.call(overviewGrades, a.id);
+                const count = (status: string | null) => rows.filter(g => g.status === status).length;
+                return <tr key={a.id}><td><b className="pedagogy-strong">{a.className}</b><small className="table-sub">{a.subjectName}</small></td><td>{a.title}</td><td>{a.periodLabel}</td><td><Pill status={a.status}/></td><td>{loaded ? count(null) : '…'}</td><td>{loaded ? count('SUBMITTED') : '…'}</td><td>{loaded ? count('VALIDATED') : '…'}</td><td>{loaded ? count('REJECTED') : '…'}</td><td><button className="btn btn-secondary btn-small" onClick={() => { setSelectedAssessmentId(a.id); setSection('grades'); }}>Ouvrir le cahier</button></td></tr>;
+              })}
+            </tbody></table></div>}
+          </section>
+          <div className="rule-note"><ClipboardList size={17}/><span>Les compteurs décrivent l’état des saisies et validations. Ils ne remplacent pas les contrôles du bulletin : coefficients, matières attendues, politique de notes manquantes et clôture doivent être vérifiés dans l’aperçu du bulletin.</span></div>
+        </>;
+      })()}
+    </section>}
 
     {section === 'periods' && <section className="panel table-panel">
       <div className="panel-heading"><div><h3>Calendrier trimestriel</h3><p>{periods.length} période(s) configurée(s) pour cette année</p></div></div>
