@@ -163,7 +163,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
       <div className="panel-heading"><div><h3>Calendrier trimestriel</h3><p>{periods.length} période(s) configurée(s) pour cette année</p></div></div>
       {!periods.length && !loading ? <Empty title="Aucun trimestre configuré" detail="Le Censeur peut créer les trimestres prévus au calendrier de l’établissement."/> :
       <div className="table-wrap"><table><thead><tr><th>TRIMESTRE</th><th>CODE</th><th>PÉRIODE</th><th>DATES</th><th>STATUT</th>{canManagePeriods && <th>ACTIONS</th>}</tr></thead><tbody>
-        {periods.map(p => <tr key={p.id}><td><b className="pedagogy-strong">{p.sequenceNumber}e trimestre</b></td><td>{p.code}</td><td>{p.label}</td><td>{p.startDate} → {p.endDate}</td><td><Pill status={p.status}/></td><td>{canManagePeriods && <div className="row-actions">{p.status === 'PLANNED' && <button className="btn btn-primary btn-small" onClick={() => void changePeriod(p, 'OPEN')}>Ouvrir</button>}{p.status === 'OPEN' && <button className="btn btn-danger btn-small" onClick={() => void changePeriod(p, 'CLOSED')}>Clôturer</button>}</div>}</td></tr>)}
+        {periods.map(p => <tr key={p.id}><td><b className="pedagogy-strong">{p.sequenceNumber}e trimestre</b></td><td>{p.code}</td><td>{p.label}</td><td>{p.startDate} → {p.endDate}</td><td><Pill status={p.status}/></td>{canManagePeriods && <td><div className="row-actions">{p.status === 'PLANNED' && <button className="btn btn-primary btn-small" onClick={() => void changePeriod(p, 'OPEN')}>Ouvrir</button>}{p.status === 'OPEN' && <button className="btn btn-danger btn-small" onClick={() => void changePeriod(p, 'CLOSED')}>Clôturer</button>}</div>}</td></tr>)}
       </tbody></table></div>}
     </section>}
 
