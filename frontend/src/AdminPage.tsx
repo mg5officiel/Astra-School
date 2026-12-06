@@ -108,7 +108,9 @@ export default function AdminPage({ token, permissions, onNotice }: Props) {
 
   async function updateUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!roleTarget) return;
-    const data = new FormData(event.currentTarget); setSaving(true); setError('');
+    const data = new FormData(event.currentTarget);
+    if (canAssignRoles && !roleSelection.length) { setError('Un compte doit conserver au moins un rôle.'); return; }
+    setSaving(true); setError('');
     try {
       if (canUpdateUsers) await api('/admin/users/' + roleTarget.id, token, { method: 'PATCH', body: JSON.stringify({
         firstName: data.get('firstName'), lastName: data.get('lastName'),
@@ -150,7 +152,7 @@ export default function AdminPage({ token, permissions, onNotice }: Props) {
         <label>Adresse de l’établissement<textarea name="address" rows={2} maxLength={4000} value={(profile.address ?? '')} onChange={e => setProfile(current => ({ ...current, address: e.target.value }))}/></label>
         <div className="form-grid"><label>Téléphone<input name="phone" maxLength={40} value={(profile.phone ?? '')} onChange={e => setProfile(current => ({ ...current, phone: e.target.value }))}/></label><label>Adresse e-mail<input name="email" type="email" maxLength={180} value={(profile.email ?? '')} onChange={e => setProfile(current => ({ ...current, email: e.target.value }))}/></label></div>
         <div className="form-grid"><label>Académie d’Enseignement<input name="academyName" maxLength={180} value={(profile.academyName ?? '')} onChange={e => setProfile(current => ({ ...current, academyName: e.target.value }))}/></label><label>CAP<input name="capName" maxLength={180} value={(profile.capName ?? '')} onChange={e => setProfile(current => ({ ...current, capName: e.target.value }))}/></label></div>
-        <label>Pays<input name="country" required maxLength={100} defaultValue={profile.country || 'Mali'}/></label>
+        <label>Pays<input name="country" required maxLength={100} value={profile.country || 'Mali'} onChange={e => setProfile(current => ({ ...current, country: e.target.value }))}/></label>
         {canUpdateProfile && <div className="modal-actions"><button className="btn btn-primary" disabled={saving}>{saving ? <LoaderCircle className="spin" size={15}/> : <Save size={15}/>} Enregistrer le profil</button></div>}
         {!canUpdateProfile && <p className="form-help">Vous disposez d’un accès en lecture seule à ces informations.</p>}
       </form>
