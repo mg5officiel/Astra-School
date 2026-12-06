@@ -180,6 +180,14 @@ class PedagogyCatalogPostgresIntegrationTest {
         var teachers = TeacherDirectoryController.class.getMethod("list");
         assertEquals("hasAuthority('TEACHER_ASSIGNMENT_MANAGE')",
                 teachers.getAnnotation(PreAuthorize.class).value());
+
+        var references = PedagogyCatalogController.class.getMethod("references");
+        assertEquals("hasAnyAuthority('CLASS_MANAGE','SUBJECT_CATALOG_READ')",
+                references.getAnnotation(PreAuthorize.class).value());
+        var subjects = PedagogyCatalogController.class.getMethod("subjects");
+        assertEquals("hasAnyAuthority('SUBJECT_CATALOG_READ','SUBJECT_CATALOG_MANAGE')",
+                subjects.getAnnotation(PreAuthorize.class).value());
+
     }
 
     private UUID createYear(String status) {
