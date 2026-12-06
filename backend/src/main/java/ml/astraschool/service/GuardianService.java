@@ -87,11 +87,11 @@ public class GuardianService {
         ensureLinkExists(studentId, guardianId);
         int changed = jdbc.update("""
                 UPDATE legal_guardian
-                   SET first_name = trim(?), last_name = trim(?), relationship = trim(?),
+                   SET first_name = trim(?), last_name = trim(?),
                        phone = trim(?), email = ?, address = ?, profession = ?, updated_at = now()
                  WHERE id = ?
-                """, request.firstName(), request.lastName(), request.relationship(),
-                request.phone(), request.email(), request.address(), request.profession(), guardianId);
+                """, request.firstName(), request.lastName(), request.phone(),
+                request.email(), request.address(), request.profession(), guardianId);
         if (changed != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Responsable légal introuvable.");
         audit(actorId, "GUARDIAN_UPDATED", guardianId, "{\"guardianId\":\"" + guardianId + "\"}");
     }
