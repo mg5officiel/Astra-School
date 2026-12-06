@@ -10,7 +10,7 @@ Le logiciel fonctionne sur le réseau local de l'établissement, sans dépendanc
 
 - Une seule entité établissement : aucune gestion multi-école ou multi-tenant.
 - Les années scolaires, classes, séries, matières, coefficients et périodes sont configurables.
-- Les règles de calcul des moyennes et les paramètres des bulletins sont configurables et validés par la direction ; aucune formule réglementaire n'est codée arbitrairement.
+- Les règles officielles de calcul des moyennes sont appliquées par défaut. Le Proviseur peut configurer les pondérations et paramètres pour l'année scolaire, avant toute publication.
 - Les données historiques scolaires et financières sont conservées et auditées.
 - Les documents générés doivent rester consultables même si les paramètres changent ensuite.
 
@@ -73,3 +73,18 @@ Si le serveur ou le réseau local est indisponible, l'interface affiche claireme
 ## 9. Périmètre de la première livraison
 
 La première étape technique pose le socle : architecture, configuration, base de données et migrations, gestion des erreurs, authentification et autorisations. Les modules métier sont livrés progressivement et testés avant d'être déclarés opérationnels.
+
+
+## 10. Règles de notation et bulletins du lycée
+
+Le logiciel applique par défaut les règles de calcul de l'article 6 de l'arrêté n°94-9439/MESSRS-CAB du 30 septembre 1994, publié au Journal officiel du Mali du 15 janvier 1995.
+
+- Moyenne de classe : moyenne des notes de contrôle continu validées du trimestre.
+- Moyenne trimestrielle par discipline : ((moyenne de classe × 1) + (note de composition × 2)) / 3.
+- Moyenne générale trimestrielle : moyenne pondérée des moyennes par discipline selon les coefficients des matières.
+- Les coefficients des matières sont définis pour la classe et l'année scolaire.
+- Le Proviseur peut configurer les pondérations, le barème, l'arrondi et le traitement des matières incomplètes. Les valeurs utilisées sont figées dans les bulletins publiés.
+
+Le calendrier prévoit normalement trois trimestres. En cas de perturbations, le bulletin annuel utilise uniquement les moyennes trimestrielles réellement disponibles et publiées. La moyenne annuelle est la somme de ces moyennes divisée par leur nombre réel. Un trimestre absent n'est jamais assimilé à zéro et le diviseur n'est pas forcé à trois.
+
+Le bulletin annuel n'est publié qu'après clôture de l'année scolaire et conserve la liste des trimestres pris en compte, la moyenne calculée et l'instantané de l'en-tête de l'établissement.
