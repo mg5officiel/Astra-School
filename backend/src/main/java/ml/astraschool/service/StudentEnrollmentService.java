@@ -195,6 +195,102 @@ public class StudentEnrollmentService {
                 """, enrollmentId);
     }
 
+    @Transactional
+    public void updateStudent(UUID studentId, ml.astraschool.dto.students.StudentUpdateRequest request, UUID actorId) {
+        String gender = request.gender() == null || request.gender().isBlank()
+                ? null : request.gender().trim().toUpperCase(java.util.Locale.ROOT);
+        if (gender != null && !List.of("M", "F", "OTHER").contains(gender)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Genre non reconnu.");
+        }
+        int changed = jdbc.update("""
+                UPDATE student
+                   SET first_name = trim(?), last_name = trim(?), date_of_birth = ?,
+                       place_of_birth = ?, gender = ?, nationality = ?, address = ?,
+                       phone = ?, email = ?, updated_at = now()
+                 WHERE id = ?
+                """, request.firstName(), request.lastName(), request.dateOfBirth(),
+                request.placeOfBirth(), gender,
+                request.nationality() == null || request.nationality().isBlank()
+                        ? "Malienne" : request.nationality().trim(),
+                request.address(), request.phone(), request.email(), studentId);
+        if (changed != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Élève introuvable.");
+        audit(actorId, "STUDENT_UPDATED", "STUDENT", studentId, "{}");
+    }
+
+    @Transactional(readOnly = true)
+    public ml.astraschool.dto.students.StudentAcademicHistory academicHistory(UUID studentId) {
+        StudentSummary student = jdbc.query("""
+                SELECT id, student_number, first_name, last_name, date_of_birth,
+                       place_of_birth, gender, nationality, address, phone, email, status
+                  FROM student WHERE id = ?
+                """, rs -> rs.next() ? new StudentSummary(
+                rs.getObject("id", UUID.class), rs.getString("student_number"),
+                rs.getString("first_name"), rs.getString("last_name"),
+                rs.getObject("date_of_birth", LocalDate.class), rs.getString("place_of_birth"),
+                rs.getString("gender"), rs.getString("nationality"), rs.getString("address"),
+                rs.getString("phone"), rs.getString("email"), rs.getString("status")) : null, studentId);
+        if (student == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Élève introuvable.");
+
+        List<ml.astraschool.dto.students.StudentAcademicHistory.YearRecord> years = jdbc.query("""
+                SELECT e.id, e.academic_year_id, ay.label, sc.name, e.student_status,
+                       e.status, e.enrollment_date, e.enrollment_number, e.previous_school
+                  FROM enrollment e
+                  JOIN academic_year ay ON ay.id = e.academic_year_id
+                  JOIN school_class sc ON sc.id = e.school_class_id
+                 WHERE e.student_id = ?
+                 ORDER BY ay.start_date DESC, e.enrollment_date DESC
+                """, (rs, row) -> {
+            UUID enrollmentId = rs.getObject("id", UUID.class);
+            List<ml.astraschool.dto.students.StudentAcademicHistory.ClassChange> changes =
+                    jdbc.query("""
+                            SELECT old_class.name AS from_class, new_class.name AS to_class,
+                                   h.id, h.reason, u.username, h.changed_at
+                              FROM enrollment_class_history h
+                              JOIN school_class old_class ON old_class.id = h.from_class_id
+                              JOIN school_class new_class ON new_class.id = h.to_class_id
+                              JOIN app_user u ON u.id = h.changed_by
+                             WHERE h.enrollment_id = ?
+                             ORDER BY h.changed_at
+                            """, (cr, ci) -> new ml.astraschool.dto.students.StudentAcademicHistory.ClassChange(
+                            cr.getObject("id", UUID.class), cr.getString("from_class"),
+                            cr.getString("to_class"), cr.getString("reason"),
+                            cr.getString("username"), cr.getObject("changed_at", java.time.OffsetDateTime.class)),
+                            enrollmentId);
+            return new ml.astraschool.dto.students.StudentAcademicHistory.YearRecord(
+                    enrollmentId, rs.getObject("academic_year_id", UUID.class),
+                    rs.getString("label"), rs.getString("name"), rs.getString("student_status"),
+                    rs.getString("status"), rs.getObject("enrollment_date", LocalDate.class),
+                    rs.getString("enrollment_number"), rs.getString("previous_school"), changes);
+        }, studentId);
+        return new ml.astraschool.dto.students.StudentAcademicHistory(
+                student.id(), student.studentNumber(), student.firstName(), student.lastName(), years);
+    }
+
+    @Transactional
+    public void cancelEnrollment(UUID enrollmentId,
+            ml.astraschool.dto.students.EnrollmentCancellationRequest request, UUID actorId) {
+        EnrollmentState current = jdbc.query("""
+                SELECT e.academic_year_id, e.school_class_id, e.status, ay.status AS year_status
+                  FROM enrollment e JOIN academic_year ay ON ay.id = e.academic_year_id
+                 WHERE e.id = ? FOR UPDATE OF e, ay
+                """, rs -> rs.next() ? new EnrollmentState(
+                rs.getObject("academic_year_id", UUID.class),
+                rs.getObject("school_class_id", UUID.class),
+                rs.getString("status"), rs.getString("year_status")) : null, enrollmentId);
+        if (current == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Inscription introuvable.");
+        if (!"ACTIVE".equals(current.status()) || !"OPEN".equals(current.yearStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Seule une inscription active d'une année ouverte peut être annulée.");
+        }
+        jdbc.update("""
+                INSERT INTO enrollment_cancellation(enrollment_id, reason, cancelled_by)
+                VALUES (?, ?, ?)
+                """, enrollmentId, request.reason().trim(), actorId);
+        jdbc.update("UPDATE enrollment SET status = 'CANCELLED', updated_at = now() WHERE id = ?",
+                enrollmentId);
+        audit(actorId, "ENROLLMENT_CANCELLED", "ENROLLMENT", enrollmentId, "{}");
+    }
+
     private String nextStudentNumber() {
         return jdbc.queryForObject("""
                 SELECT 'AS-' || to_char(CURRENT_DATE, 'YYYY') || '-' ||
