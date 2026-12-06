@@ -7,6 +7,7 @@ import java.util.UUID;
 import ml.astraschool.dto.students.GuardianLinkUpdateRequest;
 import ml.astraschool.dto.students.GuardianRequest;
 import ml.astraschool.dto.students.GuardianSummary;
+import ml.astraschool.dto.students.GuardianUpdateRequest;
 import ml.astraschool.security.SchoolUserDetails;
 import ml.astraschool.service.GuardianService;
 import org.springframework.http.HttpStatus;
@@ -46,6 +47,15 @@ public class GuardianController {
             @AuthenticationPrincipal SchoolUserDetails actor) {
         service.updateLink(studentId, guardianId, request, actor.getId());
         return Map.of("message", "Lien avec le responsable mis à jour.");
+    }
+
+    @PutMapping("/../../guardians/{guardianId}")
+    @PreAuthorize("hasAuthority('STUDENT_UPDATE')")
+    public Map<String, String> updateGuardian(@PathVariable UUID guardianId,
+            @Valid @RequestBody GuardianUpdateRequest request,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        service.updateGuardian(guardianId, request, actor.getId());
+        return Map.of("message", "Coordonnées du responsable légal mises à jour.");
     }
 
     @DeleteMapping("/{guardianId}")
