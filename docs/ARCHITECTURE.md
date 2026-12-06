@@ -135,3 +135,12 @@ Le modèle pédagogique sépare les périodes scolaires, les affectations des en
 Les périodes (trimestres, semestres ou périodes personnalisées), types d'évaluation, barèmes et coefficients sont paramétrables. Le système ne présume pas d'une formule de moyenne ou de passage non validée par l'établissement.
 
 La Secrétaire et les enseignants disposent de la permission de saisie `GRADE_ENTRY`. Le Censeur dispose de `GRADE_REVIEW` et des permissions de configuration pédagogique. La permission seule ne suffit pas : les futurs services devront vérifier l'affectation réelle, le périmètre de classe/matière, l'année ouverte et le statut de l'évaluation. Les notes validées ne sont pas modifiables directement.
+
+
+## Calcul des moyennes et bulletins
+
+La migration V13 applique par défaut l'article 6 de l'arrêté n°94-9439/MESSRS-CAB du 30 septembre 1994 publié au Journal officiel du Mali du 15 janvier 1995. Pour chaque discipline, la moyenne trimestrielle est calculée en donnant un poids 1 à la moyenne des notes de classe et un poids 2 à la composition. Les moyennes disciplinaires sont ensuite pondérées par les coefficients des matières.
+
+Le Proviseur dispose de la permission GRADING_POLICY_MANAGE pour configurer les pondérations et paramètres avant publication. Le Censeur et l'Administrateur disposent également de cette permission. Les paramètres appliqués sont conservés dans l'instantané du bulletin.
+
+Le bulletin annuel utilise les seuls bulletins trimestriels publiés disponibles. Le diviseur est le nombre de trimestres disponibles (un, deux ou trois), afin de ne pas pénaliser automatiquement une classe qui n'a pas pu terminer les trois trimestres en raison de perturbations. La table annual_report_card conserve les moyennes trimestrielles retenues et l'instantané du résultat annuel.
