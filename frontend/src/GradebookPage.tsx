@@ -281,11 +281,9 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
         const total = allRows.length;
         const validated = allRows.filter(g => g.status === 'VALIDATED').length;
         const submitted = allRows.filter(g => g.status === 'SUBMITTED').length;
-        const entered = allRows.filter(g => g.status === 'ENTERED').length;
         const rejected = allRows.filter(g => g.status === 'REJECTED').length;
         const missing = allRows.filter(g => !g.status).length;
         const evaluated = Object.keys(overviewGrades).length;
-        const periodsWithAssessments = periods.filter(p => assessments.some(a => a.schoolPeriodId === p.id));
         return <>
           <div className="overview-metrics">
             <Summary label="Évaluations de l’année" value={String(assessments.length)}/>
@@ -306,7 +304,6 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
                 const r = rows.filter(g => g.status === 'REJECTED').length;
                 const m = rows.filter(g => !g.status).length;
                 const allLoaded = items.every(a => Object.prototype.hasOwnProperty.call(overviewGrades, a.id));
-                const statusText = period.status === 'CLOSED' ? 'Clôturé' : period.status === 'OPEN' ? 'Ouvert' : 'Planifié';
                 return <tr key={period.id}><td><b className="pedagogy-strong">{period.label}</b><small className="table-sub">{period.code}</small></td><td><Pill status={period.status}/></td><td>{items.length}</td><td>{done} / {items.length}</td><td>{allLoaded ? v + ' / ' + rows.length : '…'}</td><td>{allLoaded ? s : '…'}</td><td>{allLoaded ? r : '…'}</td><td>{allLoaded ? m : '…'}</td></tr>;
               })}
             </tbody></table></div>}
