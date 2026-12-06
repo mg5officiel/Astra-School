@@ -119,7 +119,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
 
   async function loadQuarterlyPreview() {
     if (!selectedEnrollmentId || !selectedPeriodId) return;
-    setSaving(true); setError(''); setQuarterlyPreview(null); setPublishedQuarterId('');
+    setSaving(true); setError(''); setQuarterlyPreview(null);
     try {
       const result = await api<QuarterlyPreview>('/pedagogy/report-cards/preview?enrollmentId=' + selectedEnrollmentId + '&schoolPeriodId=' + selectedPeriodId, token);
       setQuarterlyPreview(result);
@@ -129,7 +129,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
 
   async function loadAnnualPreview() {
     if (!selectedEnrollmentId) return;
-    setSaving(true); setError(''); setAnnualPreview(null); setPublishedAnnualId('');
+    setSaving(true); setError(''); setAnnualPreview(null);
     try {
       const result = await api<AnnualPreview>('/pedagogy/report-cards/annual/preview?enrollmentId=' + selectedEnrollmentId, token);
       setAnnualPreview(result);
