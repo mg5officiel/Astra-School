@@ -34,7 +34,8 @@ public class AttendanceController {
             @RequestParam LocalDate date,
             @RequestParam String session,
             @AuthenticationPrincipal SchoolUserDetails actor) {
-        return attendance.listClass(academicYearId, schoolClassId, date, session);
+        return attendance.listClass(academicYearId, schoolClassId, date, session,
+                actor.getId(), teacherOnly(actor));
     }
 
     @GetMapping("/students/{enrollmentId}/attendance")
