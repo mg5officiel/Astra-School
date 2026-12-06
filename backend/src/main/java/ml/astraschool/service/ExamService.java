@@ -40,7 +40,7 @@ public class ExamService {
                        concat(u.first_name, ' ', u.last_name) AS teacher_name,
                        a.title AS assessment_title, a.assessment_type,
                        es.room_id, tr.code AS room_code, tr.name AS room_name,
-                       es.exam_date, es.start_time, es.end_time, es.status,
+                       es.exam_date, es.start_time, es.end_time, es.status, es.instructions,
                        count(ec.id) AS candidate_count,
                        COALESCE((
                            SELECT string_agg(concat(su.first_name, ' ', su.last_name), ', '
@@ -82,7 +82,7 @@ public class ExamService {
                  GROUP BY es.id, a.id, ta.academic_year_id, ta.school_class_id, sc.name,
                           ta.subject_id, s.name, ta.teacher_user_id, u.first_name, u.last_name,
                           a.title, a.assessment_type, es.room_id, tr.code, tr.name,
-                          es.exam_date, es.start_time, es.end_time, es.status
+                          es.exam_date, es.start_time, es.end_time, es.status, es.instructions
                  ORDER BY es.exam_date, es.start_time, sc.name, s.name
                 """;
         return jdbc.query(sql, (rs, row) -> new ExamSessionSummary(
@@ -105,7 +105,8 @@ public class ExamService {
                 rs.getObject("end_time", LocalTime.class),
                 rs.getString("status"),
                 rs.getLong("candidate_count"),
-                rs.getString("supervisors")), args.toArray());
+                rs.getString("supervisors"),
+                rs.getString("instructions")), args.toArray());
     }
 
     @Transactional(readOnly = true)
