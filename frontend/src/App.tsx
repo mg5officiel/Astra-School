@@ -252,7 +252,7 @@ export default function App() {
         })}
       </nav>
       <div className="sidebar-bottom">
-        <div className="local-status"><span className="online-dot" /><div><b>Serveur local</b><small>Connexion active</small></div></div>
+        <div className="local-status"><span className="online-dot" /><div><b>Serveur local</b><small>Réseau de l’établissement</small></div></div>
         <div className="profile-row"><div className="profile-avatar">{session.username.slice(0, 1).toUpperCase()}</div><div className="profile-info"><b>{session.username}</b><small>{session.roles.map(r => r.replaceAll('_', ' ')).join(', ')}</small></div><button className="icon-button" onClick={() => setShowPasswordForm(true)} title="Modifier le mot de passe" aria-label="Modifier le mot de passe"><ShieldCheck size={16} /></button><button className="icon-button" onClick={logout} title="Déconnexion" aria-label="Déconnexion"><LogOut size={17} /></button></div>
       </div>
     </aside>
