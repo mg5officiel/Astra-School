@@ -139,3 +139,55 @@ Annule une inscription active d'une année scolaire ouverte. Le motif est obliga
 La réinscription se fait en créant une nouvelle inscription liée à une nouvelle année scolaire ouverte. Le dossier élève et son matricule sont conservés. L'unicité élève/année scolaire interdit les doublons au cours d'une même année.
 
 Les frais ne sont pas générés arbitrairement par cette opération : les barèmes et règles financières de l'année concernée s'appliquent séparément.
+
+
+## Départs définitifs et archivage
+
+### POST /api/students/{id}/departure
+Enregistre un départ définitif à partir d'une inscription active de l'année scolaire ouverte. L'inscription est clôturée et le statut du dossier élève est mis à jour.
+
+Types acceptés :
+
+- `EXTERNAL_TRANSFER` : transfert vers un autre établissement ; `destinationSchool` est obligatoire.
+- `WITHDRAWAL` : abandon ou retrait définitif ; le motif est obligatoire.
+
+Payload pour un transfert externe :
+```json
+{
+  "type": "EXTERNAL_TRANSFER",
+  "reason": "Départ de la famille vers une autre ville",
+  "destinationSchool": "Lycée de destination",
+  "effectiveDate": "2026-12-06"
+}
+```
+
+Payload pour un retrait :
+```json
+{
+  "type": "WITHDRAWAL",
+  "reason": "Retrait demandé par le responsable légal",
+  "effectiveDate": "2026-12-06"
+}
+```
+
+Chaque événement conserve le motif, l'inscription concernée, l'établissement de destination si applicable, la date d'effet, l'auteur et la date d'enregistrement.
+
+### POST /api/students/{id}/archive
+Archive un dossier qui ne possède aucune inscription active. Le motif est obligatoire. L'archivage est réservé au Proviseur et à l'Administrateur ; il ne supprime ni le dossier ni les données scolaires et financières historiques.
+
+Payload :
+```json
+{
+  "reason": "Dossier inactif, parcours scolaire terminé"
+}
+```
+
+### GET /api/students/{id}/lifecycle-events
+Retourne les événements de départ et d'archivage du dossier, du plus récent au plus ancien.
+
+Permissions :
+- Départ définitif : `ENROLLMENT_MANAGE`.
+- Consultation des événements : `STUDENT_READ`.
+- Archivage : `STUDENT_ARCHIVE` (Proviseur et Administrateur).
+
+Les statuts `TRANSFERRED`, `WITHDRAWN` et `ARCHIVED` ne peuvent pas être remis à `ACTIVE` par une simple modification du dossier. Une éventuelle réintégration doit faire l'objet d'une procédure administrative dédiée.
