@@ -106,8 +106,16 @@ Un serveur dédié, un routeur/switch et un onduleur sont recommandés. Le front
 - Les mots de passe sont vérifiés avec BCrypt (facteur de coût 12). Les mots de passe en clair ne sont jamais stockés.
 - Les jetons d'accès ont une durée courte (15 minutes par défaut, configurable) et leur signature est vérifiée à chaque requête.
 - La clé de signature est obligatoire et doit être fournie par la variable d'environnement `JWT_SECRET` sous forme Base64, avec au moins 32 octets après décodage. Ne jamais la versionner dans Git.
-- Les rôles et permissions associés au compte sont chargés depuis PostgreSQL et ajoutés aux autorités Spring Security. Les contrôles fins doivent être appliqués dans les contrôleurs/services avec `@PreAuthorize` et les codes de permission.
-- Seule la route `POST /api/auth/login` est publique à ce stade ; les autres routes nécessitent un jeton valide.
-- Aucun compte administrateur ni mot de passe par défaut n'est créé par migration SQL. Le mécanisme d'initialisation sécurisée du premier administrateur reste à réaliser avant le premier déploiement.
+- Routes publiques : `POST /api/auth/login` et `POST /api/setup/first-admin`. La route d'initialisation exige le secret temporaire `ASTRA_BOOTSTRAP_TOKEN` dans l'en-tête `X-Setup-Token` et refuse toute création dès qu'un premier compte existe.
+- Le premier compte reçoit uniquement le rôle `ADMINISTRATEUR`. Aucun mot de passe ni secret par défaut n'est fourni par le dépôt ou les migrations.
+- Les comptes créés par l'administrateur reçoivent un mot de passe temporaire et doivent le changer avant d'accéder aux autres routes.
+- Les opérations de gestion des utilisateurs sont protégées par permissions : `USER_READ`, `USER_CREATE`, `USER_UPDATE`, `USER_DISABLE` et `ROLE_ASSIGN`.
+- Le dernier administrateur actif ne peut pas être désactivé ni perdre son rôle. Un administrateur ne peut pas désactiver son propre compte.
+- Les créations, modifications, désactivations, réactivations, changements de rôles et changements de mot de passe sont inscrits dans `audit_log`.
+- Le compte et ses permissions sont rechargés depuis PostgreSQL à chaque requête JWT afin que les désactivations et changements de permissions prennent effet immédiatement.
 
-**État de réalisation :** la connexion et la validation des JWT constituent la première tranche. Le renouvellement/révocation des jetons, la limitation des tentatives, le changement obligatoire du premier mot de passe et l'initialisation du premier administrateur restent à implémenter. Les contrôles métier par permission devront être ajoutés à mesure que les modules API seront développés.
+### Initialisation du premier administrateur
+
+Définir temporairement `ASTRA_BOOTSTRAP_TOKEN` sur le serveur, puis appeler `POST /api/setup/first-admin` avec l'en-tête `X-Setup-Token` et les champs `username`, `password` (12 caractères minimum), `firstName`, `lastName`, et éventuellement `email` et `phone`. Après la création, retirer le secret `ASTRA_BOOTSTRAP_TOKEN` de l'environnement du serveur. L'endpoint refuse les initialisations ultérieures même si le secret est encore présent.
+
+**État de réalisation :** connexion JWT, initialisation du premier administrateur, gestion des comptes et rôles, changement obligatoire du premier mot de passe et contrôles de permissions sur les routes d'administration sont implémentés. Le renouvellement des jetons, la limitation des tentatives de connexion et la matrice de permissions des rôles métier restent à réaliser/valider.
