@@ -43,6 +43,12 @@ public class GradingController {
         return grading.preview(enrollmentId, schoolPeriodId);
     }
 
+    @GetMapping("/report-cards/{id}")
+    @PreAuthorize("hasAuthority('REPORT_CARD_READ') and !hasRole('ENSEIGNANT')")
+    public Map<String, Object> published(@PathVariable UUID id) {
+        return grading.getPublished(id);
+    }
+
     @PostMapping("/report-cards/publish")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('REPORT_CARD_PUBLISH')")
