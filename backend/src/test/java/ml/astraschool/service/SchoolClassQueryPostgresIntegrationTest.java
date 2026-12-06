@@ -159,7 +159,7 @@ class SchoolClassQueryPostgresIntegrationTest {
                 INSERT INTO academic_year(label, start_date, end_date, status, is_active)
                 VALUES (?, DATE '2025-10-01', DATE '2026-07-31', ?, ?)
                 RETURNING id
-                """, UUID.class, "CLASS-IT-" + token(), status, "OPEN".equals(status));
+                """, UUID.class, "IT-" + token(), status, "OPEN".equals(status));
     }
 
     private UUID createClass(UUID year, String levelCode, UUID seriesId,
