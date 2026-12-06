@@ -86,7 +86,7 @@ Les contraintes SQL empêchent notamment :
 
 Les barèmes, coefficients, types d'évaluation et périodes restent configurables. Aucun calcul de moyenne générale, pondération trimestrielle ou règle de passage n'est codé en dur à ce stade : ces règles devront être confirmées auprès de l'établissement et des textes applicables avant le développement des bulletins.
 
-**État de réalisation :** le schéma de données pédagogique et les permissions de base sont créés. Les API REST, les écrans de gestion, le calcul des moyennes, la validation complète des notes et les bulletins ne sont pas encore livrés.
+**État de réalisation :** le schéma de données pédagogique est créé. Les API REST de gestion des périodes, des affectations enseignants, des coefficients et des évaluations sont disponibles. Les écrans de gestion, la saisie et la validation complète des notes, le calcul des moyennes et les bulletins restent à développer.
 
 
 ## Gestion des coefficients
