@@ -315,7 +315,7 @@ export default function App() {
 
         {tab === 'students' && <StudentsPage token={session.accessToken} permissions={session.permissions} years={years} yearId={yearId} onNotice={setNotice} />}
         {tab === 'pedagogy' && <PedagogyPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
-        {tab === 'gradebook' && <GradebookPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
+        {tab === 'gradebook' && <GradebookPage token={session.accessToken} permissions={session.permissions} roles={session.roles} yearId={yearId} onNotice={setNotice} />}
         {tab === 'council' && <ClassCouncilPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
         {tab === 'schoolLife' && <AttendancePage token={session.accessToken} permissions={session.permissions} yearId={yearId} yearOpen={activeYear?.status === 'OPEN'} onNotice={setNotice} />}
         {tab === 'scheduling' && <TimetableExamPage token={session.accessToken} permissions={session.permissions} yearId={yearId} yearOpen={activeYear?.status === 'OPEN'} onNotice={setNotice} />}
