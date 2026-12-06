@@ -12,8 +12,9 @@ import {
 import StudentsPage from './StudentsPage';
 import PedagogyPage from './PedagogyPage';
 import GradebookPage from './GradebookPage';
+import ClassCouncilPage from './ClassCouncilPage';
 
-type Tab = 'overview' | 'charges' | 'payments' | 'schedules' | 'students' | 'pedagogy' | 'gradebook';
+type Tab = 'overview' | 'charges' | 'payments' | 'schedules' | 'students' | 'pedagogy' | 'gradebook' | 'council';
 type Receipt = Record<string, unknown>;
 
 const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -128,6 +129,7 @@ export default function App() {
   const canConfigureFees = can('FEE_CONFIGURE');
   const canViewPedagogy = can('CLASS_MANAGE') || can('ENROLLMENT_READ') || can('TEACHER_ASSIGNMENT_READ') || can('SUBJECT_CATALOG_READ') || can('SUBJECT_COEFFICIENT_READ');
   const canViewGradebook = can('ACADEMIC_PERIOD_READ') || can('ASSESSMENT_READ') || can('GRADE_READ') || can('GRADING_POLICY_READ') || (can('REPORT_CARD_READ') && can('ENROLLMENT_READ'));
+  const canViewCouncil = can('ANNUAL_RESULT_READ') && (can('ENROLLMENT_READ') || can('TEACHER_ASSIGNMENT_READ') || can('CLASS_MANAGE'));
 
   const loadData = useCallback(async () => {
     if (!session) return;
@@ -249,6 +251,7 @@ export default function App() {
         {can('STUDENT_READ') && can('ENROLLMENT_READ') && <button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button>}
         {canViewPedagogy && <button className={"nav-item " + (tab === 'pedagogy' ? 'active' : '')} onClick={() => { setTab('pedagogy'); setMobileNav(false); }}><BookOpen size={18}/><span>Organisation pédagogique</span>{tab === 'pedagogy' && <span className="nav-active-dot"/>}</button>}
         {canViewGradebook && <button className={"nav-item " + (tab === 'gradebook' ? 'active' : '')} onClick={() => { setTab('gradebook'); setMobileNav(false); }}><ClipboardList size={18}/><span>Périodes et notes</span>{tab === 'gradebook' && <span className="nav-active-dot"/>}</button>}
+        {canViewCouncil && <button className={"nav-item " + (tab === 'council' ? 'active' : '')} onClick={() => { setTab('council'); setMobileNav(false); }}><ShieldCheck size={18}/><span>Conseils de classe</span>{tab === 'council' && <span className="nav-active-dot"/>}</button>}
       </nav></> : null}
       <div className="nav-caption">ESPACE FINANCIER</div>
       <nav className="side-nav">
@@ -284,6 +287,7 @@ export default function App() {
         {tab === 'students' && <StudentsPage token={session.accessToken} permissions={session.permissions} years={years} yearId={yearId} onNotice={setNotice} />}
         {tab === 'pedagogy' && <PedagogyPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
         {tab === 'gradebook' && <GradebookPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
+        {tab === 'council' && <ClassCouncilPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
 
         {tab === 'overview' && <section>
           <div className="welcome-row"><div><div className="eyebrow">SUIVI FINANCIER</div><h2>Bonjour, {session.username}</h2><p>Voici la situation financière de {activeYear?.label ?? 'l’année scolaire sélectionnée'}.</p></div><button className="btn btn-secondary" onClick={() => void loadData()}><RefreshCw size={16} /> Actualiser</button></div>
