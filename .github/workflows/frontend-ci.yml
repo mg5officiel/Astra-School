@@ -24,6 +24,7 @@ jobs:
     steps:
       - name: Configure SHA-256 Git object format
         run: git config --global init.defaultObjectFormat sha256
+        working-directory: ${{ runner.temp }}
       - name: Checkout
         uses: actions/checkout@v4
         with:
