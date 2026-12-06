@@ -151,15 +151,30 @@ public class UserAdministrationService {
                 SELECT EXISTS(SELECT 1 FROM user_role ur JOIN app_role r ON r.id = ur.role_id
                               WHERE ur.user_id = ? AND r.code = 'ADMINISTRATEUR')
                 """, Boolean.class, userId);
-        if (isAdmin) {
-            long others = jdbc.queryForObject("""
-                    SELECT count(DISTINCT u.id) FROM app_user u
-                    JOIN user_role ur ON ur.user_id = u.id JOIN app_role r ON r.id = ur.role_id
-                    WHERE r.code = 'ADMINISTRATEUR' AND u.is_enabled = TRUE AND u.id <> ?
-                    """, Long.class, userId);
-            if (others == 0) throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Impossible de retirer ou désactiver le dernier administrateur actif.");
-        }
+        if (!isAdmin) return;
+
+        // Serialize all removals of the ADMINISTRATEUR role. Without this lock,
+        // two concurrent transactions could each observe the other admin and
+        // both remove their own target, leaving no active administrator.
+        jdbc.queryForObject("""
+                SELECT id FROM app_role WHERE code = 'ADMINISTRATEUR' FOR UPDATE
+                """, UUID.class);
+
+        // Re-check after acquiring the lock because another transaction may
+        // have changed this user's roles while this transaction was waiting.
+        boolean stillAdmin = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM user_role ur JOIN app_role r ON r.id = ur.role_id
+                              WHERE ur.user_id = ? AND r.code = 'ADMINISTRATEUR')
+                """, Boolean.class, userId);
+        if (!stillAdmin) return;
+
+        long others = jdbc.queryForObject("""
+                SELECT count(DISTINCT u.id) FROM app_user u
+                JOIN user_role ur ON ur.user_id = u.id JOIN app_role r ON r.id = ur.role_id
+                WHERE r.code = 'ADMINISTRATEUR' AND u.is_enabled = TRUE AND u.id <> ?
+        """, Long.class, userId);
+        if (others == 0) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Impossible de retirer ou désactiver le dernier administrateur actif.");
     }
 
     private void audit(UUID actorId, String action, UUID entityId, String detail) {
