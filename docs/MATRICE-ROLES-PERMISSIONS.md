@@ -109,3 +109,16 @@ La publication du bulletin annuel est une action de direction : le Proviseur, le
 - **Secrétaire, Économe et Promoteur** : pas d'accès nominatif aux données de présence et de discipline par défaut.
 
 Les incidents examinés ou annulés sont verrouillés ; aucune suppression physique n'est autorisée. Une exclusion temporaire est consignée avec ses dates. L'application ne prononce pas d'exclusion définitive et n'automatise pas les sanctions à partir du nombre d'absences.
+
+
+## Emplois du temps et salles (V16)
+
+- **Censeur** : `SCHEDULE_READ` et `SCHEDULE_MANAGE` pour organiser les créneaux, gérer les salles, modifier les brouillons, publier et annuler les séances.
+- **Proviseur** : `SCHEDULE_READ` pour la supervision.
+- **Surveillant général** : `SCHEDULE_READ` pour consulter les horaires utiles à la vie scolaire.
+- **Secrétaire** : `SCHEDULE_READ` pour l'appui administratif.
+- **Enseignant** : `SCHEDULE_READ` limité à ses propres créneaux publiés.
+- **Administrateur** : `SCHEDULE_READ` et `SCHEDULE_MANAGE`.
+- **Promoteur et Économe** : aucun accès par défaut.
+
+Les contrôles de chevauchement sont réalisés en base pour la classe, l'enseignant et la salle. Un créneau publié est immuable ; son remplacement passe par une annulation motivée et une nouvelle création.
