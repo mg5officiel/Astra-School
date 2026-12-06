@@ -13,6 +13,9 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 
 import ml.astraschool.dto.pedagogy.AnnualDecisionPolicyRequest;
+import ml.astraschool.dto.students.ExternalRepeatHistoryRequest;
+import ml.astraschool.dto.students.RepeatHistoryReviewRequest;
+import ml.astraschool.dto.students.RepeatHistoryVoidRequest;
 import ml.astraschool.dto.pedagogy.AnnualDecisionReviewRequest;
 import ml.astraschool.dto.students.EnrollmentProgressionRequest;
 import ml.astraschool.dto.students.EnrollmentRequest;
@@ -401,6 +404,7 @@ class StudentEnrollmentPostgresIntegrationTest {
         UUID currentClass = createClass(currentYear, "10E", null);
         UUID currentEnrollment = createRawEnrollment(
                 student, currentYear, currentClass, "REPEAT-HISTORY-2-" + token(), actor);
+        verifyRepeatHistory(student, actor);
         UUID pendingDecision = createPendingAnnualDecision(
                 currentEnrollment, currentYear, actor, "REPEAT");
 
@@ -438,6 +442,7 @@ class StudentEnrollmentPostgresIntegrationTest {
         UUID currentClass = createClass(currentYear, "12E", null);
         UUID currentEnrollment = createRawEnrollment(
                 student, currentYear, currentClass, "REPEAT-TOTAL-3-" + token(), actor);
+        verifyRepeatHistory(student, actor);
         UUID pendingDecision = createPendingAnnualDecision(
                 currentEnrollment, currentYear, actor, "REPEAT");
 
@@ -455,12 +460,88 @@ class StudentEnrollmentPostgresIntegrationTest {
     }
 
     @Test
+    void externalRepeatHistoryMustBeReviewedAndIsCountedBeforeApproval() {
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID year = createYear("CLOSED");
+        UUID classId = createClass(year, "10E", null);
+        UUID enrollment = createRawEnrollment(
+                student, year, classId, "EXT-REPEAT-CURRENT-" + token(), actor);
+        UUID decision = createPendingAnnualDecision(enrollment, year, actor, "REPEAT");
+
+        ResponseStatusException unreviewed = assertThrows(ResponseStatusException.class,
+                () -> transactions.execute(status -> {
+                    annualDecisionService.review(decision,
+                            new AnnualDecisionReviewRequest("APPROVED", "Validation"), actor);
+                    return null;
+                }));
+        assertEquals(409, unreviewed.getStatusCode().value());
+
+        UUID tenthLevel = jdbc.queryForObject(
+                "SELECT id FROM class_level WHERE code = '10E'", UUID.class);
+        transactions.execute(status -> {
+            service.addExternalRepeatHistory(student, new ExternalRepeatHistoryRequest(
+                    tenthLevel, "2024-2025", "Ancien lycée", "Redoublement en 10e"), actor);
+            service.reviewRepeatHistory(student,
+                    new RepeatHistoryReviewRequest(true, "Dossier scolaire précédent examiné"), actor);
+            return null;
+        });
+
+        ResponseStatusException repeatedLevel = assertThrows(ResponseStatusException.class,
+                () -> transactions.execute(status -> {
+                    annualDecisionService.review(decision,
+                            new AnnualDecisionReviewRequest("APPROVED", "Validation"), actor);
+                    return null;
+                }));
+        assertEquals(409, repeatedLevel.getStatusCode().value());
+        assertEquals("PROPOSED", jdbc.queryForObject(
+                "SELECT workflow_status FROM annual_student_decision WHERE id = ?",
+                String.class, decision));
+    }
+
+    @Test
+    void addingOrVoidingExternalRepeatHistoryReopensItsVerification() {
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID level = jdbc.queryForObject(
+                "SELECT id FROM class_level WHERE code = '11E'", UUID.class);
+
+        transactions.execute(status -> {
+            service.reviewRepeatHistory(student,
+                    new RepeatHistoryReviewRequest(true, "Aucun redoublement antérieur"), actor);
+            return null;
+        });
+        assertTrue(service.repeatHistory(student).reviewed());
+
+        UUID historyId = transactions.execute(status -> service.addExternalRepeatHistory(
+                student, new ExternalRepeatHistoryRequest(level, "2023-2024",
+                        "Établissement précédent", "Redoublement déclaré"), actor));
+        assertFalse(service.repeatHistory(student).reviewed());
+
+        transactions.execute(status -> {
+            service.reviewRepeatHistory(student,
+                    new RepeatHistoryReviewRequest(true, "Pièce scolaire vérifiée"), actor);
+            service.voidExternalRepeatHistory(student, historyId,
+                    new RepeatHistoryVoidRequest("Saisie erronée"), actor);
+            return null;
+        });
+
+        var overview = service.repeatHistory(student);
+        assertFalse(overview.reviewed());
+        assertEquals(1, overview.entries().size());
+        assertTrue(overview.entries().get(0).voided());
+        assertEquals("Saisie erronée", overview.entries().get(0).voidReason());
+    }
+
+    @Test
     void allowsFirstRepeatWhenNoHistoricalRepeatExists() {
         UUID actor = createActor();
         UUID year = createYear("CLOSED");
         UUID classId = createClass(year, "10E", null);
+        UUID student = createStudent();
         UUID enrollment = createRawEnrollment(
-                createStudent(), year, classId, "REPEAT-FIRST-" + token(), actor);
+                student, year, classId, "REPEAT-FIRST-" + token(), actor);
+        verifyRepeatHistory(student, actor);
         UUID decision = createPendingAnnualDecision(enrollment, year, actor, "REPEAT");
 
         transactions.execute(status -> {
@@ -565,6 +646,14 @@ class StudentEnrollmentPostgresIntegrationTest {
                 VALUES (?, ?, ?, 'REGULIER', ?)
                 RETURNING id
                 """, UUID.class, student, year, classId, number);
+    }
+
+    private void verifyRepeatHistory(UUID studentId, UUID actorId) {
+        transactions.execute(status -> {
+            service.reviewRepeatHistory(studentId,
+                    new RepeatHistoryReviewRequest(true, "Historique scolaire vérifié pour le test"), actorId);
+            return null;
+        });
     }
 
     private UUID createPendingAnnualDecision(UUID enrollment, UUID year,
