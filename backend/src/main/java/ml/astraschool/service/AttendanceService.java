@@ -26,7 +26,8 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public List<AttendanceSummary> listClass(UUID academicYearId, UUID schoolClassId,
-                                              LocalDate date, String session) {
+                                              LocalDate date, String session,
+                                              UUID actorId, boolean teacherOnly) {
         validateSession(session);
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM school_class
@@ -36,6 +37,7 @@ public class AttendanceService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Classe introuvable dans l'année scolaire demandée.");
         }
+        enforceTeacherClassScope(schoolClassId, academicYearId, actorId, teacherOnly);
         return jdbc.query("""
                 SELECT ar.id, e.id AS enrollment_id, st.student_number, st.first_name, st.last_name,
                        ar.attendance_date, ar.session, ar.status, ar.late_minutes,
@@ -209,7 +211,11 @@ public class AttendanceService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Précisez le mode ou le contenu de l'information transmise au responsable légal.");
         }
-        enrollmentContext(request.enrollmentId());
+        EnrollmentContext enrollment = enrollmentContext(request.enrollmentId());
+        if (!"ACTIVE".equals(enrollment.enrollmentStatus()) || !"OPEN".equals(enrollment.yearStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Un incident ne peut être enregistré que pour une inscription active pendant une année scolaire ouverte.");
+        }
         try {
             UUID id = jdbc.queryForObject("""
                     INSERT INTO discipline_incident (
@@ -273,6 +279,22 @@ public class AttendanceService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Inscription introuvable.");
         }
         return context;
+    }
+
+    private void enforceTeacherClassScope(UUID schoolClassId, UUID academicYearId,
+                                           UUID actorId, boolean teacherOnly) {
+        if (!teacherOnly) return;
+        Boolean assigned = jdbc.queryForObject("""
+                SELECT EXISTS(
+                    SELECT 1 FROM teacher_assignment
+                     WHERE teacher_user_id = ? AND school_class_id = ?
+                       AND academic_year_id = ? AND is_active = TRUE
+                )
+                """, Boolean.class, actorId, schoolClassId, academicYearId);
+        if (!Boolean.TRUE.equals(assigned)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Vous ne pouvez consulter que les classes auxquelles vous êtes affecté.");
+        }
     }
 
     private void enforceTeacherScope(EnrollmentContext context, UUID actorId, boolean teacherOnly) {
