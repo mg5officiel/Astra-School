@@ -154,3 +154,14 @@ Le module d'emploi du temps s'appuie sur les affectations pédagogiques existant
 ## Organisation des compositions et examens blancs
 
 Le module d'examens réutilise les évaluations pédagogiques de type `COMPOSITION` et `EXAMEN_BLANC`. Une séance d'examen ajoute la salle, les heures, les surveillants et une liste de candidats issue des inscriptions actives de la classe. Les contrôles de capacité et de chevauchement sont effectués en base : classe, salle et surveillant. Le Surveillant général réalise l'émargement des séances auxquelles il est affecté ; les notes restent gérées par le workflow pédagogique de saisie et validation existant.
+
+
+## Administration et configuration institutionnelle
+
+Le profil unique de l'établissement est géré par `GET/PUT /api/establishment`. Il contient le nom officiel, la devise, l'adresse, les contacts, l'Académie d'Enseignement, le CAP, le pays et les informations complémentaires. Le Proviseur peut modifier ce profil ; les profils Promoteur, Secrétaire et autres fonctions ne disposent que de la lecture lorsque leur rôle leur accorde cette permission. Chaque modification est auditée.
+
+Les années scolaires sont administrées par `/api/academic-years` selon le cycle planifiée → ouverte → clôturée. Le Proviseur peut créer, ouvrir et clôturer une année. Une seule année peut être ouverte à la fois. La clôture n'efface pas les données et conserve la consultation historique.
+
+L'espace d'administration React regroupe le profil établissement, le calendrier des années et les comptes utilisateurs. La gestion des comptes s'appuie sur les permissions distinctes de lecture, création, modification, désactivation et attribution des rôles. Les nouveaux comptes doivent changer leur mot de passe temporaire à la première connexion. Les rôles sont attribués explicitement ; aucun rôle métier n'est sélectionné automatiquement dans le formulaire.
+
+**Limite actuelle du profil :** le champ du logo accepte pour l'instant un chemin de fichier local déjà présent sur le serveur. Le téléversement sécurisé, le contrôle du type/poids du fichier et la livraison du logo via une route locale dédiée restent à développer. Les documents officiels imprimables et leurs instantanés définitifs restent également dans le module documentaire différé.
