@@ -54,9 +54,9 @@ Cycle autorisé : `PLANNED → OPEN → CLOSED`. L'année scolaire doit elle-mê
 
 La création et les changements de statut sont enregistrés dans `audit_log` avec l'identifiant de l'utilisateur connecté. Les erreurs de validation métier sont retournées avec un statut HTTP adapté (400, 404 ou 409).
 
-## Routes à venir
+## État du module pédagogique
 
-Les routes pour les affectations des enseignants, coefficients, évaluations, saisie des notes, soumission et validation pédagogique seront ajoutées après les tests de ce premier sous-module.
+Les routes de périodes, affectations des enseignants, coefficients, évaluations, saisie et validation des notes, calculs de moyennes, bulletins trimestriels et annuels, classements et décisions du conseil de classe sont disponibles dans les sections ci-dessous. L'organisation des séances de composition et examens blancs est documentée dans [API-EXAMENS-ET-COMPOSITIONS.md](API-EXAMENS-ET-COMPOSITIONS.md).
 
 
 ## Affectations des enseignants
@@ -175,9 +175,9 @@ Permission : `ASSESSMENT_MANAGE`.
 
 Pour ouvrir : `{ "status": "OPEN" }`. Pour clôturer : `{ "status": "CLOSED" }`.
 
-Cycle autorisé : `DRAFT → OPEN → CLOSED`. L'ouverture exige une affectation active, une période ouverte et une année scolaire ouverte. Une évaluation clôturée n'est pas rouverte par cette route. La saisie des notes sera limitée aux évaluations ouvertes.
+Cycle autorisé : `DRAFT → OPEN → CLOSED`. L'ouverture exige une affectation active, une période ouverte et une année scolaire ouverte. Une évaluation clôturée n'est pas rouverte par cette route. La saisie des notes est limitée aux évaluations ouvertes.
 
-Les créations et changements de statut sont inscrits dans le journal d'audit. La validation finale des notes et la publication des bulletins seront traitées dans les prochaines étapes.
+Les créations et changements de statut sont inscrits dans le journal d'audit. La saisie, la soumission, la validation pédagogique et la publication des bulletins sont décrites dans les sections suivantes.
 
 
 ## Saisie et validation des notes
