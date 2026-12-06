@@ -611,9 +611,12 @@ public class StudentEnrollmentService {
                      WHERE id = ?
                     """, request.note().trim(), studentId);
         }
-        audit(actorId, Boolean.TRUE.equals(request.reviewed())
+        jdbc.update("""
+                INSERT INTO audit_log(actor_user_id, action, entity_type, entity_id, details)
+                VALUES (?, ?, 'STUDENT', ?, jsonb_build_object('note', ?, 'reviewed', ?))
+                """, actorId, Boolean.TRUE.equals(request.reviewed())
                 ? "STUDENT_REPEAT_HISTORY_VERIFIED" : "STUDENT_REPEAT_HISTORY_REOPENED",
-                "STUDENT", studentId, "{\"note\":\"" + request.note().trim().replace("\"", "\\\"") + "\"}");
+                studentId.toString(), request.note().trim(), request.reviewed());
     }
 
     @Transactional
@@ -635,9 +638,11 @@ public class StudentEnrollmentService {
                     repeat_history_reviewed_at = NULL, updated_at = now()
                  WHERE id = ?
                 """, studentId);
-        audit(actorId, "EXTERNAL_REPEAT_HISTORY_VOIDED", "STUDENT", studentId,
-                "{\"historyId\":\"" + historyId + "\",\"reason\":\""
-                        + request.reason().trim().replace("\"", "\\\"") + "\"}");
+        jdbc.update("""
+                INSERT INTO audit_log(actor_user_id, action, entity_type, entity_id, details)
+                VALUES (?, 'EXTERNAL_REPEAT_HISTORY_VOIDED', 'STUDENT', ?,
+                        jsonb_build_object('historyId', ?, 'reason', ?))
+                """, actorId, studentId.toString(), historyId, request.reason().trim());
     }
 
     private void lockStudentForRepeatHistory(UUID studentId) {
