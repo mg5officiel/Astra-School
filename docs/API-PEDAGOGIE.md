@@ -338,3 +338,6 @@ Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
 Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
 
 Les instantanés publiés sont immuables : une modification ultérieure des paramètres ou de la fiche établissement ne modifie pas les anciens bulletins.
+
+
+Le traitement des trimestres non réalisés est volontairement fondé sur les bulletins publiés disponibles : aucun trimestre manquant n'est remplacé par une moyenne nulle.
