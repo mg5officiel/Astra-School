@@ -18,8 +18,8 @@ public class TeacherDirectoryController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_READ')")
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_MANAGE')")
     public List<TeacherOption> list() {
-        return catalog.references().teachers();
+        return catalog.listTeachers();
     }
 }
