@@ -3,6 +3,12 @@ package ml.astraschool.service;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import ml.astraschool.dto.students.ExternalRepeatHistoryRequest;
+import ml.astraschool.dto.students.ExternalRepeatHistorySummary;
+import ml.astraschool.dto.students.RepeatHistoryReviewRequest;
+import ml.astraschool.dto.students.RepeatHistoryVoidRequest;
+import ml.astraschool.dto.students.StudentRepeatHistoryOverview;
+import ml.astraschool.dto.pedagogy.ClassLevelOption;
 import ml.astraschool.dto.students.EnrollmentRequest;
 import ml.astraschool.dto.students.EnrollmentSummary;
 import ml.astraschool.dto.students.EnrollmentTransferRequest;
@@ -503,6 +509,144 @@ public class StudentEnrollmentService {
         jdbc.update("UPDATE student SET status = 'ARCHIVED', updated_at = now() WHERE id = ?",
                 studentId);
         audit(actorId, "STUDENT_ARCHIVED", "STUDENT", studentId, "{}");
+    }
+
+    @Transactional(readOnly = true)
+    public StudentRepeatHistoryOverview repeatHistory(UUID studentId) {
+        var review = jdbc.query("""
+                SELECT st.repeat_history_reviewed, st.repeat_history_review_note,
+                       u.username AS reviewed_by, st.repeat_history_reviewed_at
+                  FROM student st
+                  LEFT JOIN app_user u ON u.id = st.repeat_history_reviewed_by
+                 WHERE st.id = ?
+                """, rs -> rs.next() ? new Object[] {
+                    rs.getBoolean("repeat_history_reviewed"),
+                    rs.getString("repeat_history_review_note"),
+                    rs.getString("reviewed_by"),
+                    rs.getObject("repeat_history_reviewed_at", java.time.OffsetDateTime.class)
+                } : null, studentId);
+        if (review == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Élève introuvable.");
+        }
+        List<ExternalRepeatHistorySummary> entries = jdbc.query("""
+                SELECT h.id, h.class_level_id, cl.code AS class_level_code,
+                       cl.label AS class_level_label, h.school_year_label,
+                       h.previous_school, h.notes, recorder.username AS recorded_by,
+                       h.recorded_at, h.is_voided, h.void_reason,
+                       voider.username AS voided_by, h.voided_at
+                  FROM student_external_repeat_history h
+                  JOIN class_level cl ON cl.id = h.class_level_id
+                  JOIN app_user recorder ON recorder.id = h.recorded_by
+                  LEFT JOIN app_user voider ON voider.id = h.voided_by
+                 WHERE h.student_id = ?
+                 ORDER BY h.school_year_label, h.recorded_at
+                """, (rs, row) -> new ExternalRepeatHistorySummary(
+                rs.getObject("id", UUID.class), rs.getObject("class_level_id", UUID.class),
+                rs.getString("class_level_code"), rs.getString("class_level_label"),
+                rs.getString("school_year_label"), rs.getString("previous_school"),
+                rs.getString("notes"), rs.getString("recorded_by"),
+                rs.getObject("recorded_at", java.time.OffsetDateTime.class),
+                rs.getBoolean("is_voided"), rs.getString("void_reason"),
+                rs.getString("voided_by"), rs.getObject("voided_at", java.time.OffsetDateTime.class)),
+                studentId);
+        List<ClassLevelOption> levels = jdbc.query("""
+                SELECT id, code, label, display_order FROM class_level ORDER BY display_order, code
+                """, (rs, row) -> new ClassLevelOption(rs.getObject("id", UUID.class),
+                rs.getString("code"), rs.getString("label"), rs.getInt("display_order")));
+        return new StudentRepeatHistoryOverview((Boolean) review[0], (String) review[1],
+                (String) review[2], (java.time.OffsetDateTime) review[3], entries, levels);
+    }
+
+    @Transactional
+    public UUID addExternalRepeatHistory(UUID studentId,
+            ExternalRepeatHistoryRequest request, UUID actorId) {
+        lockStudentForRepeatHistory(studentId);
+        try {
+            UUID id = jdbc.queryForObject("""
+                    INSERT INTO student_external_repeat_history (
+                        student_id, class_level_id, school_year_label, previous_school,
+                        notes, recorded_by
+                    ) VALUES (?, ?, trim(?), trim(?), ?, ?)
+                    RETURNING id
+                    """, UUID.class, studentId, request.classLevelId(),
+                    request.schoolYearLabel(), request.previousSchool(),
+                    request.notes() == null || request.notes().isBlank() ? null : request.notes().trim(),
+                    actorId);
+            jdbc.update("""
+                    UPDATE student SET repeat_history_reviewed = FALSE,
+                        repeat_history_review_note = NULL, repeat_history_reviewed_by = NULL,
+                        repeat_history_reviewed_at = NULL, updated_at = now()
+                     WHERE id = ?
+                    """, studentId);
+            jdbc.update("""
+                    INSERT INTO audit_log(actor_user_id, action, entity_type, entity_id, details)
+                    VALUES (?, 'EXTERNAL_REPEAT_HISTORY_ADDED', 'STUDENT', ?,
+                            jsonb_build_object('historyId', ?, 'classLevelId', ?,
+                                               'schoolYearLabel', ?, 'previousSchool', ?))
+                    """, actorId, studentId.toString(), id, request.classLevelId(),
+                    request.schoolYearLabel().trim(), request.previousSchool().trim());
+            return id;
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Un redoublement est déjà enregistré pour cet élève, ce niveau et cette année scolaire.", ex);
+        }
+    }
+
+    @Transactional
+    public void reviewRepeatHistory(UUID studentId,
+            RepeatHistoryReviewRequest request, UUID actorId) {
+        lockStudentForRepeatHistory(studentId);
+        if (Boolean.TRUE.equals(request.reviewed())) {
+            jdbc.update("""
+                    UPDATE student SET repeat_history_reviewed = TRUE,
+                        repeat_history_review_note = ?, repeat_history_reviewed_by = ?,
+                        repeat_history_reviewed_at = now(), updated_at = now()
+                     WHERE id = ?
+                    """, request.note().trim(), actorId, studentId);
+        } else {
+            jdbc.update("""
+                    UPDATE student SET repeat_history_reviewed = FALSE,
+                        repeat_history_review_note = ?, repeat_history_reviewed_by = NULL,
+                        repeat_history_reviewed_at = NULL, updated_at = now()
+                     WHERE id = ?
+                    """, request.note().trim(), studentId);
+        }
+        audit(actorId, Boolean.TRUE.equals(request.reviewed())
+                ? "STUDENT_REPEAT_HISTORY_VERIFIED" : "STUDENT_REPEAT_HISTORY_REOPENED",
+                "STUDENT", studentId, "{\"note\":\"" + request.note().trim().replace("\"", "\\\"") + "\"}");
+    }
+
+    @Transactional
+    public void voidExternalRepeatHistory(UUID studentId, UUID historyId,
+            RepeatHistoryVoidRequest request, UUID actorId) {
+        lockStudentForRepeatHistory(studentId);
+        int changed = jdbc.update("""
+                UPDATE student_external_repeat_history
+                   SET is_voided = TRUE, void_reason = ?, voided_by = ?, voided_at = now()
+                 WHERE id = ? AND student_id = ? AND is_voided = FALSE
+                """, request.reason().trim(), actorId, historyId, studentId);
+        if (changed == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Entrée d'historique introuvable ou déjà annulée.");
+        }
+        jdbc.update("""
+                UPDATE student SET repeat_history_reviewed = FALSE,
+                    repeat_history_review_note = NULL, repeat_history_reviewed_by = NULL,
+                    repeat_history_reviewed_at = NULL, updated_at = now()
+                 WHERE id = ?
+                """, studentId);
+        audit(actorId, "EXTERNAL_REPEAT_HISTORY_VOIDED", "STUDENT", studentId,
+                "{\"historyId\":\"" + historyId + "\",\"reason\":\""
+                        + request.reason().trim().replace("\"", "\\\"") + "\"}");
+    }
+
+    private void lockStudentForRepeatHistory(UUID studentId) {
+        UUID locked = jdbc.query("""
+                SELECT id FROM student WHERE id = ? FOR UPDATE
+                """, rs -> rs.next() ? rs.getObject("id", UUID.class) : null, studentId);
+        if (locked == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Élève introuvable.");
+        }
     }
 
     @Transactional(readOnly = true)
