@@ -175,9 +175,6 @@ class FinancePostgresIntegrationTest {
                         null, null,
                         java.util.List.of(new PaymentRequest.Allocation(charge, new BigDecimal("25000")))),
                 actor));
-        UUID cancellation = jdbc.queryForObject(
-                "SELECT id FROM payment_cancellation WHERE payment_id = ?",
-                (rs) -> null, payment);
 
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
                 jdbc.update("UPDATE payment_allocation SET amount_allocated = 20000 WHERE payment_id = ?",
