@@ -1,0 +1,214 @@
+package ml.astraschool.service;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import ml.astraschool.dto.students.EnrollmentRequest;
+import ml.astraschool.dto.students.EnrollmentSummary;
+import ml.astraschool.dto.students.EnrollmentTransferRequest;
+import ml.astraschool.dto.students.StudentRequest;
+import ml.astraschool.dto.students.StudentSummary;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class StudentEnrollmentService {
+    private final JdbcTemplate jdbc;
+
+    public StudentEnrollmentService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentSummary> listStudents(String search) {
+        String term = search == null ? "" : search.trim();
+        return jdbc.query("""
+                SELECT id, student_number, first_name, last_name, date_of_birth,
+                       place_of_birth, gender, nationality, address, phone, email, status
+                  FROM student
+                 WHERE ? = ''
+                    OR student_number ILIKE '%' || ? || '%'
+                    OR first_name ILIKE '%' || ? || '%'
+                    OR last_name ILIKE '%' || ? || '%'
+                 ORDER BY lower(last_name), lower(first_name), student_number
+                 LIMIT 200
+                """, (rs, row) -> new StudentSummary(
+                rs.getObject("id", UUID.class), rs.getString("student_number"),
+                rs.getString("first_name"), rs.getString("last_name"),
+                rs.getObject("date_of_birth", LocalDate.class), rs.getString("place_of_birth"),
+                rs.getString("gender"), rs.getString("nationality"), rs.getString("address"),
+                rs.getString("phone"), rs.getString("email"), rs.getString("status")),
+                term, term, term, term);
+    }
+
+    @Transactional
+    public UUID createStudent(StudentRequest request, UUID actorId) {
+        String gender = request.gender() == null || request.gender().isBlank()
+                ? null : request.gender().trim().toUpperCase(java.util.Locale.ROOT);
+        if (gender != null && !List.of("M", "F", "OTHER").contains(gender)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Genre non reconnu.");
+        }
+        String number = nextStudentNumber();
+        try {
+            UUID id = jdbc.queryForObject("""
+                    INSERT INTO student (
+                        student_number, first_name, last_name, date_of_birth, place_of_birth,
+                        gender, nationality, address, phone, email
+                    ) VALUES (?, trim(?), trim(?), ?, ?, ?, ?, ?, ?, ?)
+                    RETURNING id
+                    """, UUID.class, number, request.firstName(), request.lastName(),
+                    request.dateOfBirth(), request.placeOfBirth(), gender,
+                    request.nationality() == null || request.nationality().isBlank()
+                            ? "Malienne" : request.nationality().trim(),
+                    request.address(), request.phone(), request.email());
+            audit(actorId, "STUDENT_CREATED", "STUDENT", id, "{\"studentNumber\":\"" + number + "\"}");
+            return id;
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Impossible de créer le dossier élève avec ces informations.", ex);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<EnrollmentSummary> listEnrollments(UUID academicYearId, UUID schoolClassId) {
+        return jdbc.query("""
+                SELECT e.id, st.id AS student_id, st.student_number, st.first_name, st.last_name,
+                       e.academic_year_id, ay.label AS academic_year_label,
+                       e.school_class_id, sc.name AS class_name, e.student_status,
+                       e.enrollment_date, e.enrollment_number, e.status AS enrollment_status,
+                       e.previous_school, e.notes
+                  FROM enrollment e
+                  JOIN student st ON st.id = e.student_id
+                  JOIN academic_year ay ON ay.id = e.academic_year_id
+                  JOIN school_class sc ON sc.id = e.school_class_id
+                 WHERE (?::uuid IS NULL OR e.academic_year_id = ?)
+                   AND (?::uuid IS NULL OR e.school_class_id = ?)
+                 ORDER BY sc.name, lower(st.last_name), lower(st.first_name)
+                """, (rs, row) -> new EnrollmentSummary(
+                rs.getObject("id", UUID.class), rs.getObject("student_id", UUID.class),
+                rs.getString("student_number"), rs.getString("first_name"), rs.getString("last_name"),
+                rs.getObject("academic_year_id", UUID.class), rs.getString("academic_year_label"),
+                rs.getObject("school_class_id", UUID.class), rs.getString("class_name"),
+                rs.getString("student_status"), rs.getObject("enrollment_date", LocalDate.class),
+                rs.getString("enrollment_number"), rs.getString("enrollment_status"),
+                rs.getString("previous_school"), rs.getString("notes")),
+                academicYearId, academicYearId, schoolClassId, schoolClassId);
+    }
+
+    @Transactional
+    public UUID createEnrollment(EnrollmentRequest request, UUID actorId) {
+        Boolean yearOpen = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM academic_year WHERE id = ? AND status = 'OPEN')
+                """, Boolean.class, request.academicYearId());
+        if (!Boolean.TRUE.equals(yearOpen)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "L'année scolaire est introuvable ou n'est pas ouverte.");
+        }
+        Boolean studentActive = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM student WHERE id = ? AND status = 'ACTIVE')
+                """, Boolean.class, request.studentId());
+        if (!Boolean.TRUE.equals(studentActive)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Élève actif introuvable.");
+        }
+        Boolean classActive = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM school_class
+                               WHERE id = ? AND academic_year_id = ? AND is_active = TRUE)
+                """, Boolean.class, request.schoolClassId(), request.academicYearId());
+        if (!Boolean.TRUE.equals(classActive)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La classe est inactive ou ne correspond pas à l'année scolaire.");
+        }
+        try {
+            UUID id = jdbc.queryForObject("""
+                    INSERT INTO enrollment (
+                        student_id, academic_year_id, school_class_id, student_status,
+                        enrollment_date, enrollment_number, previous_school, notes
+                    ) VALUES (?, ?, ?, ?, COALESCE(?, CURRENT_DATE), ?, ?, ?)
+                    RETURNING id
+                    """, UUID.class, request.studentId(), request.academicYearId(),
+                    request.schoolClassId(), request.studentStatus(), request.enrollmentDate(),
+                    request.enrollmentNumber().trim(), request.previousSchool(), request.notes());
+            audit(actorId, "ENROLLMENT_CREATED", "ENROLLMENT", id,
+                    "{\"academicYearId\":\"" + request.academicYearId() + "\"}");
+            return id;
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Une inscription existe déjà pour cet élève dans cette année, ou le numéro est déjà utilisé.", ex);
+        }
+    }
+
+    @Transactional
+    public void transfer(UUID enrollmentId, EnrollmentTransferRequest request, UUID actorId) {
+        EnrollmentState current = jdbc.query("""
+                SELECT e.academic_year_id, e.school_class_id, e.status, ay.status AS year_status
+                  FROM enrollment e
+                  JOIN academic_year ay ON ay.id = e.academic_year_id
+                 WHERE e.id = ? FOR UPDATE OF e, ay
+                """, rs -> rs.next() ? new EnrollmentState(
+                rs.getObject("academic_year_id", UUID.class),
+                rs.getObject("school_class_id", UUID.class),
+                rs.getString("status"), rs.getString("year_status")) : null, enrollmentId);
+        if (current == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Inscription introuvable.");
+        if (!"ACTIVE".equals(current.status()) || !"OPEN".equals(current.yearStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le transfert exige une inscription active et une année scolaire ouverte.");
+        }
+        if (current.classId().equals(request.targetClassId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "L'élève est déjà dans cette classe.");
+        }
+        Boolean targetValid = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM school_class
+                               WHERE id = ? AND academic_year_id = ? AND is_active = TRUE)
+                """, Boolean.class, request.targetClassId(), current.yearId());
+        if (!Boolean.TRUE.equals(targetValid)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La classe de destination doit être active et appartenir à la même année scolaire.");
+        }
+        jdbc.update("""
+                INSERT INTO enrollment_class_history
+                    (enrollment_id, from_class_id, to_class_id, reason, changed_by)
+                VALUES (?, ?, ?, ?, ?)
+                """, enrollmentId, current.classId(), request.targetClassId(),
+                request.reason().trim(), actorId);
+        jdbc.update("""
+                UPDATE enrollment SET school_class_id = ?, updated_at = now() WHERE id = ?
+                """, request.targetClassId(), enrollmentId);
+        audit(actorId, "ENROLLMENT_TRANSFERRED", "ENROLLMENT", enrollmentId,
+                "{\"reason\":\"" + request.reason().replace("\"", "'") + "\"}");
+    }
+
+    @Transactional(readOnly = true)
+    public List<?> classHistory(UUID enrollmentId) {
+        return jdbc.queryForList("""
+                SELECT h.id, h.from_class_id, old_class.name AS from_class_name,
+                       h.to_class_id, new_class.name AS to_class_name,
+                       h.reason, h.changed_at, u.username AS changed_by
+                  FROM enrollment_class_history h
+                  JOIN school_class old_class ON old_class.id = h.from_class_id
+                  JOIN school_class new_class ON new_class.id = h.to_class_id
+                  JOIN app_user u ON u.id = h.changed_by
+                 WHERE h.enrollment_id = ?
+                 ORDER BY h.changed_at
+                """, enrollmentId);
+    }
+
+    private String nextStudentNumber() {
+        return jdbc.queryForObject("""
+                SELECT 'AS-' || to_char(CURRENT_DATE, 'YYYY') || '-' ||
+                       lpad(nextval('student_number_seq')::text, 6, '0')
+                """, String.class);
+    }
+
+    private void audit(UUID actorId, String action, String entityType, UUID entityId, String details) {
+        jdbc.update("""
+                INSERT INTO audit_log(actor_user_id, action, entity_type, entity_id, details)
+                VALUES (?, ?, ?, ?, ?::jsonb)
+                """, actorId, action, entityType, entityId.toString(), details);
+    }
+
+    private record EnrollmentState(UUID yearId, UUID classId, String status, String yearStatus) {}
+}
