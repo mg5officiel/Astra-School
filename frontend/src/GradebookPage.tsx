@@ -54,7 +54,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     if (!yearId) return;
     setLoading(true); setError('');
     const jobs: Promise<unknown>[] = [];
-    if (canReadPeriods) jobs.push(api<Period[]>('/pedagogy/periods?academicYearId=' + yearId, token).then(setPeriods));
+    if (canReadPeriods || canReadReportCards) jobs.push(api<Period[]>('/pedagogy/periods?academicYearId=' + yearId, token).then(setPeriods));
     if (can('TEACHER_ASSIGNMENT_READ')) jobs.push(api<Assignment[]>('/pedagogy/teacher-assignments?academicYearId=' + yearId, token).then(setAssignments));
     if (canReadPolicy) jobs.push(api<GradingPolicy>('/pedagogy/grading-policy?academicYearId=' + yearId, token).then(setPolicy));
     if (canReadReportCards) jobs.push(api<Enrollment[]>('/enrollments?academicYearId=' + yearId, token).then(rows => {
