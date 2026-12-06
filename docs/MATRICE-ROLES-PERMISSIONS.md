@@ -72,3 +72,17 @@ Le Censeur configure les périodes, affectations, coefficients et évaluations. 
 ## Gestion des années scolaires
 
 La migration V10 introduit `ACADEMIC_YEAR_READ` et `ACADEMIC_YEAR_MANAGE`. Le Proviseur et l'Administrateur peuvent créer, ouvrir et clôturer une année scolaire. Les autres rôles métier disposent uniquement de la consultation du calendrier annuel. Une seule année peut être ouverte/active à la fois.
+
+
+## Paramétrage des règles de calcul
+
+Le Proviseur peut configurer les règles de calcul des moyennes pour l'année scolaire avec GRADING_POLICY_MANAGE. Le Censeur et l'Administrateur disposent également de cette permission. Les paramètres ne peuvent plus être modifiés après publication d'un bulletin ou clôture de l'année.
+
+Valeurs initiales :
+- moyenne de classe : poids 1 ;
+- composition : poids 2 ;
+- moyenne trimestrielle par discipline : somme pondérée divisée par 3 ;
+- moyenne générale trimestrielle : pondération par les coefficients des disciplines ;
+- moyenne annuelle : moyenne arithmétique des bulletins trimestriels publiés disponibles, avec un diviseur égal au nombre réel de trimestres publiés.
+
+La publication du bulletin annuel est une action de direction : le Proviseur, le Censeur et l'Administrateur peuvent la déclencher selon les permissions REPORT_CARD_PUBLISH. Le système ne crée aucune note fictive pour un trimestre non réalisé.
