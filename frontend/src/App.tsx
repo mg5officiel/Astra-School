@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
-  Activity, ArrowDownLeft, ArrowUpRight, Banknote, BookOpen, CalendarDays, ClipboardCheck, ClipboardList,
+  Activity, ArrowDownLeft, ArrowUpRight, Banknote, BookOpen, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList,
   Check, ChevronDown, CircleAlert, FileText, GraduationCap, LayoutDashboard,
   LoaderCircle, LogOut, Menu, Plus, ReceiptText, RefreshCw, Search, ShieldCheck,
   TrendingUp, Wallet, X,
@@ -14,8 +14,9 @@ import PedagogyPage from './PedagogyPage';
 import GradebookPage from './GradebookPage';
 import ClassCouncilPage from './ClassCouncilPage';
 import AttendancePage from './AttendancePage';
+import TimetableExamPage from './TimetableExamPage';
 
-type Tab = 'overview' | 'charges' | 'payments' | 'schedules' | 'students' | 'pedagogy' | 'gradebook' | 'council' | 'schoolLife';
+type Tab = 'overview' | 'charges' | 'payments' | 'schedules' | 'students' | 'pedagogy' | 'gradebook' | 'council' | 'schoolLife' | 'scheduling';
 type Receipt = Record<string, unknown>;
 
 const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -132,6 +133,7 @@ export default function App() {
   const canViewGradebook = can('ACADEMIC_PERIOD_READ') || can('ASSESSMENT_READ') || can('GRADE_READ') || can('GRADING_POLICY_READ') || (can('REPORT_CARD_READ') && can('ENROLLMENT_READ'));
   const canViewCouncil = can('ANNUAL_RESULT_READ') && (can('ENROLLMENT_READ') || can('TEACHER_ASSIGNMENT_READ') || can('CLASS_MANAGE'));
   const canViewSchoolLife = can('ATTENDANCE_READ') || can('DISCIPLINE_READ');
+  const canViewScheduling = can('SCHEDULE_READ') || can('EXAM_READ');
 
   const loadData = useCallback(async () => {
     if (!session) return;
@@ -243,18 +245,19 @@ export default function App() {
   if (!session) return <Login onLogin={setSession} />;
 
   const activeYear = years.find(y => y.id === yearId);
-  const pageTitle = tab === 'students' ? 'Gestion des élèves' : tab === 'pedagogy' ? 'Organisation pédagogique' : tab === 'gradebook' ? 'Périodes, évaluations et notes' : tab === 'schoolLife' ? 'Vie scolaire' : (tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble');
+  const pageTitle = tab === 'students' ? 'Gestion des élèves' : tab === 'pedagogy' ? 'Organisation pédagogique' : tab === 'gradebook' ? 'Périodes, évaluations et notes' : tab === 'schoolLife' ? 'Vie scolaire' : tab === 'scheduling' ? 'Emplois du temps et examens' : (tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble');
 
   return <div className="app-layout">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="sidebar-brand"><div className="brand-icon"><GraduationCap size={23} /></div><div><strong>Astra-School</strong><small>GESTION SCOLAIRE</small></div><button className="icon-button sidebar-close" onClick={() => setMobileNav(false)} aria-label="Fermer le menu"><X size={18} /></button></div>
       <div className="school-switch"><span className="school-avatar">AS</span><div><b>Établissement</b><small>Administration scolaire</small></div><ChevronDown size={15} /></div>
-      {(can('STUDENT_READ') && can('ENROLLMENT_READ')) || canViewPedagogy || canViewGradebook || canViewSchoolLife ? <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav">
+      {(can('STUDENT_READ') && can('ENROLLMENT_READ')) || canViewPedagogy || canViewGradebook || canViewSchoolLife || canViewScheduling ? <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav">
         {can('STUDENT_READ') && can('ENROLLMENT_READ') && <button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button>}
         {canViewPedagogy && <button className={"nav-item " + (tab === 'pedagogy' ? 'active' : '')} onClick={() => { setTab('pedagogy'); setMobileNav(false); }}><BookOpen size={18}/><span>Organisation pédagogique</span>{tab === 'pedagogy' && <span className="nav-active-dot"/>}</button>}
         {canViewGradebook && <button className={"nav-item " + (tab === 'gradebook' ? 'active' : '')} onClick={() => { setTab('gradebook'); setMobileNav(false); }}><ClipboardList size={18}/><span>Périodes et notes</span>{tab === 'gradebook' && <span className="nav-active-dot"/>}</button>}
         {canViewCouncil && <button className={"nav-item " + (tab === 'council' ? 'active' : '')} onClick={() => { setTab('council'); setMobileNav(false); }}><ShieldCheck size={18}/><span>Conseils de classe</span>{tab === 'council' && <span className="nav-active-dot"/>}</button>}
         {canViewSchoolLife && <button className={"nav-item " + (tab === 'schoolLife' ? 'active' : '')} onClick={() => { setTab('schoolLife'); setMobileNav(false); }}><ClipboardCheck size={18}/><span>Vie scolaire</span>{tab === 'schoolLife' && <span className="nav-active-dot"/>}</button>}
+        {canViewScheduling && <button className={"nav-item " + (tab === 'scheduling' ? 'active' : '')} onClick={() => { setTab('scheduling'); setMobileNav(false); }}><CalendarClock size={18}/><span>Emplois du temps et examens</span>{tab === 'scheduling' && <span className="nav-active-dot"/>}</button>}
       </nav></> : null}
       <div className="nav-caption">ESPACE FINANCIER</div>
       <nav className="side-nav">
@@ -274,7 +277,7 @@ export default function App() {
     {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Fermer le menu" />}
     <main className="main-area">
       <header className="topbar">
-        <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button><div><div className="breadcrumb">Astra-School <span>/</span> {tab === 'students' || tab === 'schoolLife' ? 'Vie scolaire' : tab === 'pedagogy' || tab === 'gradebook' || tab === 'council' ? 'Pédagogie' : 'Finances'}</div><h1>{pageTitle}</h1></div></div>
+        <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button><div><div className="breadcrumb">Astra-School <span>/</span> {tab === 'students' || tab === 'schoolLife' ? 'Vie scolaire' : tab === 'pedagogy' || tab === 'gradebook' || tab === 'council' || tab === 'scheduling' ? 'Pédagogie' : 'Finances'}</div><h1>{pageTitle}</h1></div></div>
         <div className="topbar-actions">
           <label className="year-select"><CalendarDays size={16} /><select value={yearId} onChange={e => setYearId(e.target.value)} aria-label="Année scolaire">{years.map(y => <option key={y.id} value={y.id}>{y.label}{y.status === 'OPEN' ? ' · En cours' : ''}</option>)}</select><ChevronDown size={14} /></label>
           <div className="topbar-avatar">{session.username.slice(0, 1).toUpperCase()}</div>
@@ -292,6 +295,7 @@ export default function App() {
         {tab === 'gradebook' && <GradebookPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
         {tab === 'council' && <ClassCouncilPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
         {tab === 'schoolLife' && <AttendancePage token={session.accessToken} permissions={session.permissions} yearId={yearId} yearOpen={activeYear?.status === 'OPEN'} onNotice={setNotice} />}
+        {tab === 'scheduling' && <TimetableExamPage token={session.accessToken} permissions={session.permissions} yearId={yearId} yearOpen={activeYear?.status === 'OPEN'} onNotice={setNotice} />}
 
         {tab === 'overview' && <section>
           <div className="welcome-row"><div><div className="eyebrow">SUIVI FINANCIER</div><h2>Bonjour, {session.username}</h2><p>Voici la situation financière de {activeYear?.label ?? 'l’année scolaire sélectionnée'}.</p></div><button className="btn btn-secondary" onClick={() => void loadData()}><RefreshCw size={16} /> Actualiser</button></div>
