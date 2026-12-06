@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { Check, CircleAlert, ClipboardList, LoaderCircle, Plus, RefreshCw, Send, ShieldCheck, X } from 'lucide-react';
 import { api } from './lib/api';
 
-type Props = { token: string; permissions: string[]; yearId: string; onNotice: (message: string) => void };
+type Props = { token: string; permissions: string[]; roles: string[]; yearId: string; onNotice: (message: string) => void };
 type Period = { id: string; academicYearId: string; code: string; label: string; periodType: string; sequenceNumber: number; startDate: string; endDate: string; status: string };
 type Assignment = { id: string; schoolClassId: string; className: string; subjectId: string; subjectName: string; teacherUserId: string; teacherName: string; active: boolean };
 type Assessment = { id: string; teacherAssignmentId: string; schoolClassId: string; className: string; subjectName: string; teacherName?: string; schoolPeriodId: string; periodLabel: string; title: string; assessmentType: string; assessmentDate: string; maxScore: number; coefficient: number; status: string };
@@ -15,7 +15,7 @@ type AnnualPreview = { alreadyPublished: boolean; establishmentConfigured: boole
 type GradingPolicy = { academicYearId: string; gradeScale: number; roundingScale: number; roundingMode: 'HALF_UP' | 'HALF_EVEN' | 'DOWN'; missingGradePolicy: 'EXCLUDE' | 'BLOCK_PUBLICATION'; minimumSubjectCount: number; classworkWeight: number; compositionWeight: number; configured: boolean };
 type Section = 'overview' | 'periods' | 'assessments' | 'grades' | 'policy' | 'reportCards';
 
-export default function GradebookPage({ token, permissions, yearId, onNotice }: Props) {
+export default function GradebookPage({ token, permissions, roles, yearId, onNotice }: Props) {
   const can = (p: string) => permissions.includes(p);
   const canManagePeriods = can('ACADEMIC_PERIOD_MANAGE');
   const canReadPeriods = can('ACADEMIC_PERIOD_READ');
@@ -26,7 +26,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
   const canReviewGrades = can('GRADE_REVIEW');
   const canReadPolicy = can('GRADING_POLICY_READ');
   const canManagePolicy = can('GRADING_POLICY_MANAGE');
-  const canReadReportCards = can('REPORT_CARD_READ') && can('ENROLLMENT_READ');
+  const canReadReportCards = !roles.includes('ENSEIGNANT') && can('REPORT_CARD_READ') && can('ENROLLMENT_READ');
   const canPublishReportCards = can('REPORT_CARD_PUBLISH');
   const canViewPedagogicalOverview = can('GRADE_REVIEW') && canReadPeriods && canReadAssessments && canReadGrades;
   const [section, setSection] = useState<Section>(canViewPedagogicalOverview ? 'overview' : canReadPeriods ? 'periods' : canReadAssessments ? 'assessments' : canReadGrades ? 'grades' : canReadPolicy ? 'policy' : 'reportCards');
@@ -116,7 +116,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     ...(canReadGrades ? [{ id: 'grades' as Section, label: 'Saisie et contrôle des notes' }] : []),
     ...(canReadPolicy ? [{ id: 'policy' as Section, label: 'Règles de notation' }] : []),
     ...(canReadReportCards ? [{ id: 'reportCards' as Section, label: 'Aperçu des bulletins' }] : []),
-  ], [canReadPeriods, canReadAssessments, canReadGrades, canViewPedagogicalOverview]);
+  ], [canReadPeriods, canReadAssessments, canReadGrades, canReadPolicy, canReadReportCards, canViewPedagogicalOverview]);
 
   useEffect(() => { if (!sections.some(x => x.id === section) && sections[0]) setSection(sections[0].id); }, [sections, section]);
 
