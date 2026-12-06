@@ -237,6 +237,51 @@ class StudentEnrollmentPostgresIntegrationTest {
 
 
     @Test
+    void publishedQuarterlyAndAnnualReportCardsAreImmutable() {
+        UUID year = createYear("CLOSED");
+        UUID classId = createClass(year, "10E", null);
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID enrollment = createRawEnrollment(
+                student, year, classId, "IMMUTABLE-BULLETIN-" + token(), actor);
+        UUID period = jdbc.queryForObject("""
+                INSERT INTO school_period(academic_year_id, code, label, period_type,
+                                          sequence_number, start_date, end_date, status)
+                VALUES (?, ?, 'Trimestre publié', 'TRIMESTER', 1,
+                        DATE '2025-10-01', DATE '2025-12-31', 'CLOSED')
+                RETURNING id
+                """, UUID.class, year, "IMMUTABLE-T1-" + token());
+        UUID quarterly = jdbc.queryForObject("""
+                INSERT INTO report_card(enrollment_id, school_period_id, academic_year_id,
+                        status, grade_scale, general_average, header_snapshot,
+                        content_snapshot, published_by)
+                VALUES (?, ?, ?, 'PUBLISHED', 20, 13, '{}'::jsonb, '{}'::jsonb, ?)
+                RETURNING id
+                """, UUID.class, enrollment, period, year, actor);
+        UUID annual = jdbc.queryForObject("""
+                INSERT INTO annual_report_card(enrollment_id, academic_year_id, status,
+                        grade_scale, general_average, available_trimesters,
+                        header_snapshot, content_snapshot, published_by)
+                VALUES (?, ?, 'PUBLISHED', 20, 13, 1, '{}'::jsonb, '{}'::jsonb, ?)
+                RETURNING id
+                """, UUID.class, enrollment, year, actor);
+
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE report_card SET general_average = 19 WHERE id = ?", quarterly));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("DELETE FROM report_card WHERE id = ?", quarterly));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE annual_report_card SET general_average = 19 WHERE id = ?", annual));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("DELETE FROM annual_report_card WHERE id = ?", annual));
+
+        assertEquals(new java.math.BigDecimal("13.0000"), jdbc.queryForObject(
+                "SELECT general_average FROM report_card WHERE id = ?", java.math.BigDecimal.class, quarterly));
+        assertEquals(new java.math.BigDecimal("13.0000"), jdbc.queryForObject(
+                "SELECT general_average FROM annual_report_card WHERE id = ?", java.math.BigDecimal.class, annual));
+    }
+
+    @Test
     void classTransferPersistsHistoryAndAudit() {
         UUID year = createYear("OPEN");
         UUID from = createClass(year, "10E", null);
