@@ -435,3 +435,55 @@ L'espace **Périodes et notes** consomme les routes ci-dessus sans contourner le
 Le cahier de notes affiche aussi les élèves actifs qui n'ont pas encore de note. Les statuts visibles sont : non saisie, saisie, soumise, validée et à corriger. Un rejet doit comporter un motif ; une note validée ne peut pas être écrasée par une saisie ordinaire.
 
 Les transitions sont imposées côté serveur : une période planifiée doit être ouverte avant d'être clôturée ; une évaluation doit être ouverte pour saisir les notes ; seules les notes soumises peuvent être validées ou rejetées. La fermeture d'une période empêche toute nouvelle saisie et préserve les données déjà enregistrées.
+
+
+## Règles de notation et bulletins
+
+### Consulter les règles de notation d'une année
+
+`GET /api/pedagogy/grading-policy?academicYearId={uuid}`
+
+Permission : `GRADING_POLICY_READ`.
+
+La réponse expose le barème, la précision et le mode d'arrondi, la politique applicable aux notes manquantes, le nombre minimal de matières ainsi que les poids du travail de classe et de la composition.
+
+### Modifier les règles de notation
+
+`PUT /api/pedagogy/grading-policy`
+
+Permission : `GRADING_POLICY_MANAGE`.
+
+Exemple de corps :
+
+```json
+{
+  "academicYearId": "00000000-0000-0000-0000-000000000000",
+  "gradeScale": 20,
+  "roundingScale": 2,
+  "roundingMode": "HALF_UP",
+  "missingGradePolicy": "BLOCK_PUBLICATION",
+  "minimumSubjectCount": 1,
+  "classworkWeight": 1,
+  "compositionWeight": 2
+}
+```
+
+Valeurs de `roundingMode` : `HALF_UP`, `HALF_EVEN`, `DOWN`. Valeurs de `missingGradePolicy` : `BLOCK_PUBLICATION`, `EXCLUDE`. Le Proviseur doit vérifier les paramètres applicables à l'établissement avant leur utilisation. Les paramètres initiaux sont des valeurs par défaut et ne constituent pas, à eux seuls, une attestation de conformité réglementaire.
+
+Les règles deviennent immuables lorsque l'année est clôturée ou qu'un bulletin a été publié. Les bulletins publiés conservent leurs instantanés de contenu et d'en-tête.
+
+### Prévisualiser un bulletin trimestriel
+
+`GET /api/pedagogy/report-cards/preview?enrollmentId={uuid}&schoolPeriodId={uuid}`
+
+Permission : `REPORT_CARD_READ` et rôle non enseignant. La prévisualisation indique la moyenne, les matières prises en compte, les notes en attente, les éventuels blocages et la possibilité de publication. Elle ne crée aucun bulletin.
+
+### Prévisualiser le bulletin annuel
+
+`GET /api/pedagogy/report-cards/annual/preview?enrollmentId={uuid}`
+
+Permission : `REPORT_CARD_READ` et rôle non enseignant. La moyenne annuelle est calculée sur les seuls bulletins trimestriels publiés disponibles. Si l'année comporte deux trimestres publiés à cause de perturbations, la moyenne est divisée par deux et non par trois.
+
+### Publier un bulletin
+
+Les routes `POST /api/pedagogy/report-cards/publish` et `POST /api/pedagogy/report-cards/annual/publish` exigent `REPORT_CARD_PUBLISH`. Le serveur vérifie les clôtures, la validation des notes et les règles métier. Un bulletin publié est un instantané immuable. Cette API ne constitue pas le module de mise en page ou d'impression des documents scolaires, qui reste distinct.
