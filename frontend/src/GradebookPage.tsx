@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarDays, Check, CircleAlert, ClipboardList, LoaderCircle, Plus, RefreshCw, Send, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Check, CircleAlert, ClipboardList, LoaderCircle, Plus, RefreshCw, Send, X } from 'lucide-react';
 import { api } from './lib/api';
 
 type Props = { token: string; permissions: string[]; yearId: string; onNotice: (message: string) => void };
@@ -226,7 +226,7 @@ function GradeRow({ grade, maxScore, canEnter, canReview, saving, onSave, onRevi
   </tr>;
 }
 
-function Modal({ title, onClose, onSubmit, saving, children }: { title: string; onClose: () => void; onSubmit: (e: FormEvent<HTMLFormElement>) => void; saving: boolean; children: React.ReactNode }) {
+function Modal({ title, onClose, onSubmit, saving, children }: { title: string; onClose: () => void; onSubmit: (e: FormEvent<HTMLFormElement>) => void; saving: boolean; children: ReactNode }) {
   return <div className="modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget) onClose();}}>
     <form className="modal-card pedagogy-modal" onSubmit={onSubmit}><div className="modal-head"><div><div className="eyebrow">GESTION PÉDAGOGIQUE</div><h2>{title}</h2></div><button type="button" className="icon-button" onClick={onClose}><X size={18}/></button></div>
       {children}<div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={onClose}>Annuler</button><button className="btn btn-primary" disabled={saving}>{saving ? <LoaderCircle className="spin" size={15}/> : <Check size={15}/>} Enregistrer</button></div></form>
