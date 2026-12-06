@@ -59,6 +59,12 @@ DECLARE
     lock_key TEXT;
     lock_keys TEXT[];
 BEGIN
+    -- Une annulation doit rester possible même si l'affectation a été désactivée
+    -- ou si l'année a été clôturée depuis la publication du planning.
+    IF NEW.status = 'CANCELLED' THEN
+        RETURN NEW;
+    END IF;
+
     SELECT ta.academic_year_id, ta.school_class_id, ta.teacher_user_id, ay.status
       INTO assignment_year, assignment_class, assignment_teacher, year_state
       FROM teacher_assignment ta
@@ -174,5 +180,6 @@ WHERE (r.code = 'ADMINISTRATEUR' AND p.code IN ('SCHEDULE_READ', 'SCHEDULE_MANAG
    OR (r.code = 'PROVISEUR' AND p.code = 'SCHEDULE_READ')
    OR (r.code = 'CENSEUR' AND p.code IN ('SCHEDULE_READ', 'SCHEDULE_MANAGE'))
    OR (r.code = 'SURVEILLANT_GENERAL' AND p.code = 'SCHEDULE_READ')
+   OR (r.code = 'SECRETAIRE' AND p.code = 'SCHEDULE_READ')
    OR (r.code = 'ENSEIGNANT' AND p.code = 'SCHEDULE_READ')
 ON CONFLICT DO NOTHING;
