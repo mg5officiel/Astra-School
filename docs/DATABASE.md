@@ -133,3 +133,13 @@ V14 ajoute :
 - permissions de consultation des résultats, proposition, validation et paramétrage.
 
 Le classement est calculé à partir des seuls bulletins annuels publiés. Les décisions sont liées au bulletin annuel et à l'inscription de la même année. Une décision approuvée ou transmise est verrouillée. Une proposition d'exclusion ne peut pas être approuvée par l'établissement.
+
+
+## Migration V15 — présences et discipline
+
+V15 ajoute :
+- `attendance_record` : statut par inscription, date et séance (matin/après-midi), durée de retard, justification et auteur ;
+- `discipline_incident` : observations, avertissements, exclusions temporaires datées et autres incidents, avec examen ou annulation ;
+- les permissions de consultation, saisie et examen du suivi disciplinaire.
+
+Les présences ne peuvent être enregistrées que pour une inscription active, dans les dates de l'année scolaire et pendant une année ouverte. Les incidents sont rattachés à une inscription annuelle et ne sont jamais supprimés physiquement après leur consignation. Les opérations effectuées via l'API sont tracées dans `audit_log`.
