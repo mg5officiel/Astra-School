@@ -27,6 +27,7 @@ public class BootstrapAdminService {
 
     @Transactional
     public UUID createFirstAdministrator(String suppliedToken, BootstrapAdminRequest request) {
+        jdbc.execute("SELECT pg_advisory_xact_lock(728194031)");
         if (bootstrapToken == null || bootstrapToken.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "La configuration initiale n'est pas activée.");
