@@ -30,7 +30,7 @@ Payload :
 Filtres facultatifs : `academicYearId`, `schoolClassId`.
 
 ### POST /api/enrollments
-Crée une inscription pour une année ouverte, un élève actif et une classe active de cette même année. Un élève ne peut avoir qu'une inscription par année scolaire. Le statut est `REGULIER` ou `NON_REGULIER`.
+Crée une inscription initiale pour une année ouverte, un élève actif et une classe active de cette même année. L'inscription initiale ordinaire est réservée à la 10e année. Une admission en 11e ou 12e depuis un autre établissement est possible en renseignant `previousSchool`. Un élève ayant déjà un historique dans Astra-School ne peut pas utiliser cette route pour une nouvelle année : il doit passer par la procédure de progression annuelle. Un élève ne peut avoir qu'une inscription par année scolaire. Le statut est `REGULIER` ou `NON_REGULIER`.
 
 Payload :
 ```json
@@ -134,11 +134,40 @@ Le lien de parenté reste une propriété de l'association élève-responsable :
 ### POST /api/enrollments/{id}/cancel
 Annule une inscription active d'une année scolaire ouverte. Le motif est obligatoire et l'opération est conservée dans `enrollment_cancellation`, avec l'auteur et la date. Une inscription annulée n'est pas réactivable par une simple mise à jour.
 
-## Réinscription annuelle
+## Passage en classe supérieure et redoublement
 
-La réinscription se fait en créant une nouvelle inscription liée à une nouvelle année scolaire ouverte. Le dossier élève et son matricule sont conservés. L'unicité élève/année scolaire interdit les doublons au cours d'une même année.
+L'inscription initiale dans le lycée se fait en 10e année. Pour les élèves déjà scolarisés dans l'établissement, la rentrée suivante est gérée comme une progression annuelle, et non comme une nouvelle inscription.
 
-Les frais ne sont pas générés arbitrairement par cette opération : les barèmes et règles financières de l'année concernée s'appliquent séparément.
+### POST /api/enrollments/{id}/progression
+
+Crée l'affectation de l'élève dans l'année scolaire suivante à partir de son inscription de l'année précédente. Le dossier élève et le matricule sont conservés.
+
+Conditions obligatoires :
+- l'année source doit être clôturée et l'inscription source encore active ;
+- une décision annuelle liée à un bulletin annuel publié doit exister et être au statut `APPROVED` ;
+- la décision doit être `PASS` ou `REPEAT` ;
+- l'année cible doit être ouverte et la classe cible active ;
+- `PASS` impose le niveau immédiatement supérieur ; `REPEAT` impose le même niveau ;
+- un redoublement conserve la même série ; le passage de 11e en 12e conserve également la série ;
+- la capacité maximale de la classe cible doit être respectée.
+
+Payload :
+```json
+{
+  "targetAcademicYearId": "UUID",
+  "targetClassId": "UUID",
+  "enrollmentNumber": "INS-2027-0001",
+  "enrollmentDate": "2027-10-01"
+}
+```
+
+L'inscription de l'année précédente passe au statut `COMPLETED`. La nouvelle affectation est créée dans une transaction. Une décision non approuvée, une proposition d'exclusion ou une décision en attente du conseil ne permet pas de créer la progression.
+
+## Capacité des classes
+
+Le champ `school_class.capacity` définit l'effectif maximal. Lorsqu'il est renseigné, la création d'une inscription, une progression annuelle ou un transfert vers cette classe verrouille la classe pendant le contrôle de l'effectif actif. Cela empêche deux opérations concurrentes de dépasser la capacité. Une capacité non renseignée signifie qu'aucune limite numérique n'a été configurée.
+
+Les frais ne sont pas générés arbitrairement par ces opérations : les barèmes et règles financières de l'année concernée s'appliquent séparément.
 
 
 ## Départs définitifs et archivage
