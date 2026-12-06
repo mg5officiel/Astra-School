@@ -60,7 +60,11 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
       jobs.push(api<Exam[]>('/pedagogy/exams?academicYearId=' + yearId + (classId ? '&schoolClassId=' + classId : ''), token).then(rows => {
         setExams(rows); setSelectedExamId(current => rows.some(row => row.id === current) ? current : rows[0]?.id ?? '');
       }));
-      jobs.push(api<Assessment[]>('/pedagogy/assessments?academicYearId=' + yearId, token).then(setAssessments));
+      if (canManageExams || can('ASSESSMENT_READ')) {
+        jobs.push(api<Assessment[]>('/pedagogy/assessments?academicYearId=' + yearId, token).then(setAssessments));
+      } else {
+        setAssessments([]);
+      }
     }
     if (canManageExams) jobs.push(api<Supervisor[]>('/pedagogy/teachers/exam-supervisors', token).then(setSupervisors));
     try { await Promise.all(jobs); }
