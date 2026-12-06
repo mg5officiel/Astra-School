@@ -291,7 +291,7 @@ export default function App() {
         {tab === 'pedagogy' && <PedagogyPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
         {tab === 'gradebook' && <GradebookPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
         {tab === 'council' && <ClassCouncilPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
-        {tab === 'schoolLife' && <AttendancePage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
+        {tab === 'schoolLife' && <AttendancePage token={session.accessToken} permissions={session.permissions} yearId={yearId} yearOpen={activeYear?.status === 'OPEN'} onNotice={setNotice} />}
 
         {tab === 'overview' && <section>
           <div className="welcome-row"><div><div className="eyebrow">SUIVI FINANCIER</div><h2>Bonjour, {session.username}</h2><p>Voici la situation financière de {activeYear?.label ?? 'l’année scolaire sélectionnée'}.</p></div><button className="btn btn-secondary" onClick={() => void loadData()}><RefreshCw size={16} /> Actualiser</button></div>
