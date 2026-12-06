@@ -4,6 +4,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import ml.astraschool.dto.finance.FeeScheduleRequest;
 import ml.astraschool.dto.finance.PaymentCancellationRequest;
@@ -145,6 +150,67 @@ class FinancePostgresIntegrationTest {
                         actor)));
         assertEquals(0, jdbc.queryForObject("SELECT count(*)::int FROM payment WHERE enrollment_id = ?",
                 Integer.class, enrollment));
+    }
+
+    @Test
+    void concurrentPartialPaymentsCannotExceedOutstandingChargeBalance() throws Exception {
+        UUID year = createYear();
+        UUID classId = createClass(year);
+        UUID actor = createActor();
+        UUID enrollment = createEnrollment(year, classId, "REGULIER");
+        createSchedule(year, "TENUE_SCOLAIRE", "100000");
+        transactions.execute(status -> service.generateCharges(year, actor));
+        UUID charge = jdbc.queryForObject(
+                "SELECT id FROM student_charge WHERE enrollment_id = ?", UUID.class, enrollment);
+        CyclicBarrier start = new CyclicBarrier(2);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> first = executor.submit(
+                    () -> attemptConcurrentPayment(start, enrollment, charge, actor));
+            Future<Boolean> second = executor.submit(
+                    () -> attemptConcurrentPayment(start, enrollment, charge, actor));
+
+            boolean firstAccepted = first.get(15, TimeUnit.SECONDS);
+            boolean secondAccepted = second.get(15, TimeUnit.SECONDS);
+
+            assertTrue(firstAccepted ^ secondAccepted,
+                    "Un seul versement de 60 000 doit être accepté sur une charge de 100 000.");
+            assertEquals(new BigDecimal("60000.00"), jdbc.queryForObject("""
+                    SELECT COALESCE(SUM(pa.amount_allocated), 0)
+                      FROM payment_allocation pa
+                      JOIN payment p ON p.id = pa.payment_id
+                     WHERE pa.student_charge_id = ? AND p.status = 'CONFIRMED'
+                    """, BigDecimal.class, charge));
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT count(*)::int FROM payment
+                     WHERE enrollment_id = ? AND status = 'CONFIRMED'
+                    """, Integer.class, enrollment));
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT count(*)::int FROM receipt r
+                    JOIN payment p ON p.id = r.payment_id
+                     WHERE p.enrollment_id = ?
+                    """, Integer.class, enrollment));
+            assertEquals("PARTIAL", jdbc.queryForObject(
+                    "SELECT status FROM student_charge WHERE id = ?", String.class, charge));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private boolean attemptConcurrentPayment(CyclicBarrier start, UUID enrollment,
+            UUID charge, UUID actor) throws Exception {
+        start.await(10, TimeUnit.SECONDS);
+        try {
+            transactions.execute(status -> service.registerPayment(
+                    new PaymentRequest(enrollment, new BigDecimal("60000"), "CASH",
+                            null, "Versement concurrent",
+                            java.util.List.of(new PaymentRequest.Allocation(
+                                    charge, new BigDecimal("60000")))), actor));
+            return true;
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            return false;
+        }
     }
 
     @Test
