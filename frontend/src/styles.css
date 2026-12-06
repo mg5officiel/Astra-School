@@ -41,3 +41,16 @@ button:disabled{opacity:.55;cursor:not-allowed}
 /* Espace élèves */
 .students-page{display:grid;gap:17px}.students-page .welcome-row{margin-bottom:0}.students-stats{margin-bottom:0}.student-detail-modal{width:min(100%,760px)}.student-form-modal{width:min(100%,620px)}.student-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:15px;background:#f7f9fc;border:1px solid #edf0f5;border-radius:10px}.student-detail-grid>div{min-width:0}.student-detail-grid small,.student-detail-grid b{display:block}.student-detail-grid small{font-size:9px;color:#94a0b0;margin-bottom:4px}.student-detail-grid b{font-size:10px;color:#40506a;overflow-wrap:anywhere}.student-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding-bottom:9px;border-bottom:1px solid #edf0f5}.student-section-head h3{font-family:Manrope,sans-serif;font-size:12px;color:#263650;margin:0}.student-section-head p{font-size:9px;color:#98a3b3;margin:4px 0 0}.guardian-row,.history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 2px;border-bottom:1px solid #f0f2f6}.guardian-row b,.guardian-row small,.history-row b,.history-row small{display:block}.guardian-row b,.history-row b{font-size:10px;color:#35445d}.guardian-row small,.history-row small{font-size:9px;color:#929eaf;margin-top:4px}.history-row>div:first-child{min-width:0;flex:1}.muted-line{font-size:10px;color:#98a3b3;padding:8px 0}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.form-grid .span-two{grid-column:1/-1}.form-grid .check-label{display:flex!important;align-items:center;gap:8px!important}.form-grid .check-label input{width:15px;min-height:15px;accent-color:#3459c1}.students-page .table-person{min-width:150px}.students-page .row-actions{align-items:center}.students-page .table-wrap{max-height:calc(100vh - 360px);overflow:auto}
 @media(max-width:760px){.students-page .welcome-row{flex-direction:column}.students-page .welcome-row .heading-actions{width:100%}.student-detail-grid,.form-grid{grid-template-columns:1fr}.form-grid .span-two{grid-column:auto}.guardian-row,.history-row{align-items:flex-start;flex-direction:column}.students-page .table-wrap{max-height:none}}
+
+
+/* Espace pédagogique */
+.pedagogy-page{display:grid;gap:16px}
+.pedagogy-page .welcome-row{margin-bottom:0}
+.pedagogy-tabs{display:flex;gap:7px;flex-wrap:wrap;padding:6px;background:#edf1f8;border-radius:11px;width:max-content;max-width:100%}
+.pedagogy-tabs button{height:34px;padding:0 15px;border:0;border-radius:8px;background:transparent;color:#71809a;font-size:10px;font-weight:700}
+.pedagogy-tabs button.active{background:#fff;color:#3156b7;box-shadow:0 2px 7px #1d315312}
+.pedagogy-page .panel{min-width:0}
+.pedagogy-strong{color:#2c3d59;font-size:10px}
+.pedagogy-modal{width:min(100%,540px)}
+.pedagogy-page .table-wrap{max-height:calc(100vh - 370px);overflow:auto}
+@media(max-width:760px){.pedagogy-page .welcome-row{flex-direction:column}.pedagogy-page .heading-actions{width:100%;flex-wrap:wrap}.pedagogy-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap}.pedagogy-tabs button{white-space:nowrap}.pedagogy-page .table-wrap{max-height:none}}
