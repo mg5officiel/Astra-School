@@ -7,10 +7,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Collection;
-import java.util.List;
+import java.util.UUID;
+import org.springframework.security.authentication.AuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -18,9 +17,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
+    private final JdbcSchoolUserDetailsService users;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, JdbcSchoolUserDetailsService users) {
         this.jwtService = jwtService;
+        this.users = users;
     }
 
     @Override
@@ -32,25 +33,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(7);
             try {
                 Claims claims = jwtService.parse(token);
-                Object rawAuthorities = claims.get("authorities");
-                if (!(rawAuthorities instanceof Collection<?> values)) {
-                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Jeton invalide");
+                String username = claims.getSubject();
+                String tokenUserId = claims.get("uid", String.class);
+                if (username == null || tokenUserId == null) {
+                    unauthorized(response);
                     return;
                 }
-                List<SimpleGrantedAuthority> authorities = values.stream()
-                        .filter(String.class::isInstance)
-                        .map(String.class::cast)
-                        .map(SimpleGrantedAuthority::new)
-                        .toList();
+
+                // Recharger le compte à chaque requête : désactivation, verrouillage
+                // et révocation de permissions prennent effet sans attendre l'expiration du JWT.
+                SchoolUserDetails user = (SchoolUserDetails) users.loadUserByUsername(username);
+                if (!user.getId().equals(UUID.fromString(tokenUserId))) {
+                    unauthorized(response);
+                    return;
+                }
+
                 var authentication = new UsernamePasswordAuthenticationToken(
-                        claims.getSubject(), null, authorities);
+                        user, null, user.getAuthorities());
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (JwtException | IllegalArgumentException exception) {
+            } catch (JwtException | IllegalArgumentException | AuthenticationException exception) {
                 SecurityContextHolder.clearContext();
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Jeton invalide ou expiré");
+                unauthorized(response);
                 return;
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private void unauthorized(HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Jeton invalide, expiré ou compte indisponible");
     }
 }
