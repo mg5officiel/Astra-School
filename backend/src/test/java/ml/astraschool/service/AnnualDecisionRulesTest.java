@@ -23,6 +23,10 @@ class AnnualDecisionRulesTest {
     void terminalLevelAlwaysRequiresCouncilReview() {
         assertEquals("PENDING_COUNCIL", AnnualDecisionRules.recommendation("12E",
                 new BigDecimal("18"), PASS, REPEAT));
+        assertEquals("REPEAT", AnnualDecisionRules.recommendation("12E",
+                new BigDecimal("9"), PASS, REPEAT));
+        assertEquals("EXCLUSION_PROPOSED", AnnualDecisionRules.recommendation("12E",
+                new BigDecimal("6"), PASS, REPEAT));
     }
 
     @Test
