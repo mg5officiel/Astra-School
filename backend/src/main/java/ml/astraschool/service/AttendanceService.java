@@ -29,6 +29,7 @@ public class AttendanceService {
                                               LocalDate date, String session,
                                               UUID actorId, boolean teacherOnly) {
         validateSession(session);
+        session = session.trim().toUpperCase(java.util.Locale.ROOT);
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM school_class
                                WHERE id = ? AND academic_year_id = ?)
