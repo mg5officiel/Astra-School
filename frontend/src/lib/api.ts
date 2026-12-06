@@ -41,7 +41,7 @@ export async function api<T>(path: string, token: string, init: RequestInit = {}
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
   });
