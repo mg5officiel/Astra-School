@@ -148,7 +148,7 @@ Conditions obligatoires :
 - la décision doit être `PASS` ou `REPEAT` ;
 - l'année cible doit être ouverte et la classe cible active ;
 - `PASS` impose le niveau immédiatement supérieur ; `REPEAT` impose le même niveau ;
-- un redoublement conserve la même série ; le passage de 11e en 12e conserve également la série ;
+- un redoublement conserve la même série ; lors du passage de 11e en 12e, la série de destination est choisie explicitement selon l'orientation autorisée dans l'établissement ;
 - la capacité maximale de la classe cible doit être respectée.
 
 Payload :
