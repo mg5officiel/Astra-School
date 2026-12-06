@@ -9,7 +9,12 @@ Les migrations sont exécutées automatiquement par Flyway au démarrage du back
 - `V3__users_roles_and_audit.sql` : utilisateurs, rôles, permissions, sessions de renouvellement et journal d'audit.
 - `V4__finance_user_references.sql` : rattachement des encaissements, reçus et annulations aux utilisateurs.
 - `V5__case_insensitive_usernames.sql` : unicité des noms d'utilisateur sans distinction majuscules/minuscules.
-- `V6__business_role_permissions.sql` : permissions complémentaires et attribution initiale aux rôles métier.\n- `V7__pedagogical_foundation.sql` : périodes scolaires, affectations enseignants/classes/matières, coefficients, évaluations et notes.\n- `V8__pedagogical_integrity_hardening.sql` : non-chevauchement des périodes, stabilité des affectations et protections supplémentaires des évaluations et notes.\n- `V9__grade_review_metadata.sql` : conservation de l'identité du réviseur lorsqu'une note est rejetée.\n- `V10__academic_year_permissions.sql` : droits de gestion des années et cohérence entre leur statut et leur indicateur actif.
+- `V6__business_role_permissions.sql` : permissions complémentaires et attribution initiale aux rôles métier.
+- `V7__pedagogical_foundation.sql` : périodes scolaires, affectations enseignants/classes/matières, coefficients, évaluations et notes.
+- `V8__pedagogical_integrity_hardening.sql` : non-chevauchement des périodes, stabilité des affectations et protections supplémentaires des évaluations et notes.
+- `V9__grade_review_metadata.sql` : conservation de l'identité du réviseur lorsqu'une note est rejetée.
+- `V10__academic_year_permissions.sql` : droits de gestion des années et cohérence entre leur statut et leur indicateur actif.
+- `V11__protect_used_coefficients.sql` : verrouillage des coefficients dès qu'ils ont servi à enregistrer des notes.
 
 Le schéma est conçu pour PostgreSQL 16 ou supérieur.
 
@@ -82,3 +87,10 @@ Les contraintes SQL empêchent notamment :
 Les barèmes, coefficients, types d'évaluation et périodes restent configurables. Aucun calcul de moyenne générale, pondération trimestrielle ou règle de passage n'est codé en dur à ce stade : ces règles devront être confirmées auprès de l'établissement et des textes applicables avant le développement des bulletins.
 
 **État de réalisation :** le schéma de données pédagogique et les permissions de base sont créés. Les API REST, les écrans de gestion, le calcul des moyennes, la validation complète des notes et les bulletins ne sont pas encore livrés.
+
+
+## Gestion des coefficients
+
+La table `class_subject_coefficient` conserve un coefficient distinct pour chaque matière, classe et année scolaire. Le coefficient est configurable par le Censeur ; les enseignants et la Secrétaire peuvent consulter les coefficients selon leurs droits.
+
+Une fois qu'une note a été enregistrée dans une évaluation de la matière concernée, le coefficient ne peut plus être modifié ni désactivé. Les coefficients d'une année clôturée sont également immuables. Cette règle évite de recalculer rétroactivement les résultats d'élèves.
