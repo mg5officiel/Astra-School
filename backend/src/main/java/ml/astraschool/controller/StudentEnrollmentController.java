@@ -8,6 +8,9 @@ import ml.astraschool.dto.students.EnrollmentRequest;
 import ml.astraschool.dto.students.EnrollmentSummary;
 import ml.astraschool.dto.students.EnrollmentTransferRequest;
 import ml.astraschool.dto.students.StudentRequest;
+import ml.astraschool.dto.students.StudentUpdateRequest;
+import ml.astraschool.dto.students.StudentAcademicHistory;
+import ml.astraschool.dto.students.EnrollmentCancellationRequest;
 import ml.astraschool.dto.students.StudentSummary;
 import ml.astraschool.security.SchoolUserDetails;
 import ml.astraschool.service.StudentEnrollmentService;
@@ -39,6 +42,21 @@ public class StudentEnrollmentController {
         return Map.of("id", service.createStudent(request, actor.getId()));
     }
 
+    @PutMapping("/students/{id}")
+    @PreAuthorize("hasAuthority('STUDENT_UPDATE')")
+    public Map<String, String> updateStudent(@PathVariable UUID id,
+            @Valid @RequestBody StudentUpdateRequest request,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        service.updateStudent(id, request, actor.getId());
+        return Map.of("message", "Dossier élève mis à jour.");
+    }
+
+    @GetMapping("/students/{id}/academic-history")
+    @PreAuthorize("hasAuthority('STUDENT_READ')")
+    public StudentAcademicHistory academicHistory(@PathVariable UUID id) {
+        return service.academicHistory(id);
+    }
+
     @GetMapping("/enrollments")
     @PreAuthorize("hasAuthority('ENROLLMENT_READ')")
     public List<EnrollmentSummary> enrollments(
@@ -53,6 +71,15 @@ public class StudentEnrollmentController {
     public Map<String, UUID> createEnrollment(@Valid @RequestBody EnrollmentRequest request,
             @AuthenticationPrincipal SchoolUserDetails actor) {
         return Map.of("id", service.createEnrollment(request, actor.getId()));
+    }
+
+    @PostMapping("/enrollments/{id}/cancel")
+    @PreAuthorize("hasAuthority('ENROLLMENT_MANAGE')")
+    public Map<String, String> cancelEnrollment(@PathVariable UUID id,
+            @Valid @RequestBody EnrollmentCancellationRequest request,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        service.cancelEnrollment(id, request, actor.getId());
+        return Map.of("message", "Inscription annulée avec motif et traçabilité.");
     }
 
     @PostMapping("/enrollments/{id}/transfer")
