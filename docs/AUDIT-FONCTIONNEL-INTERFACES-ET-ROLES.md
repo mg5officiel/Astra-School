@@ -48,6 +48,11 @@ Les appels des interfaces ont été rapprochés des mappings et DTO backend pour
 
 Les contrôles d'autorisation restent appliqués côté backend ; le masquage d'un bouton ou d'un onglet n'est jamais considéré comme une protection suffisante.
 
+## Validation CI
+
+- Frontend CI #82 : réussite, installation des dépendances, vérification TypeScript et build Vite.
+- Backend CI #498 : réussite, validation Flyway jusqu'à V32, compilation Java 21 et **78 tests réussis, 0 échec, 0 erreur**.
+
 ## Limites de cet audit
 
 - Il s'agit d'un audit de cohérence du code et des contrats API, complété par les compilations et tests automatisés CI.
