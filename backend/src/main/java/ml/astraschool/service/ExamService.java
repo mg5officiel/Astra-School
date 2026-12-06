@@ -110,7 +110,8 @@ public class ExamService {
     }
 
     @Transactional(readOnly = true)
-    public List<UUID> supervisorIds(UUID sessionId) {
+    public List<UUID> supervisorIds(UUID sessionId, UUID teacherUserId) {
+        ensureSessionScope(sessionId, teacherUserId);
         String status = sessionStatus(sessionId);
         if (status == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Épreuve introuvable.");
