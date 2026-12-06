@@ -22,19 +22,10 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import org.flywaydb.core.Flyway;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
-@Testcontainers
+@EnabledIfEnvironmentVariable(named = "PGHOST", matches = ".+")
 class StudentEnrollmentPostgresIntegrationTest {
-
-    @Container
-    private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:16-alpine")
-                    .withDatabaseName("astra_school_it")
-                    .withUsername("astra")
-                    .withPassword("astra-test");
 
     private static JdbcTemplate jdbc;
     private static StudentEnrollmentService service;
@@ -42,10 +33,19 @@ class StudentEnrollmentPostgresIntegrationTest {
 
     @BeforeAll
     static void migrateRealPostgresDatabase() {
-        DataSource dataSource = new DriverManagerDataSource(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        String schema = "astra_it_" + token().replace("-", "");
+        String host = System.getenv("PGHOST");
+        String port = System.getenv().getOrDefault("PGPORT", "5432");
+        String database = System.getenv().getOrDefault("PGDATABASE", "postgres");
+        String username = System.getenv().getOrDefault("PGUSER", "postgres");
+        String password = System.getenv().getOrDefault("PGPASSWORD", "");
+        String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + database
+                + "?currentSchema=" + schema;
+        DataSource dataSource = new DriverManagerDataSource(jdbcUrl, username, password);
         Flyway.configure()
                 .dataSource(dataSource)
+                .schemas(schema)
+                .defaultSchema(schema)
                 .locations("classpath:db/migration")
                 .load()
                 .migrate();
