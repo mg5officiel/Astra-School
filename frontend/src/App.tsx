@@ -146,6 +146,7 @@ export default function App() {
   }, [session, yearId]);
 
   useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => { if (session?.mustChangePassword) setShowPasswordForm(true); }, [session?.mustChangePassword]);
 
   const filteredCharges = useMemo(() => {
     const q = search.trim().toLowerCase();
