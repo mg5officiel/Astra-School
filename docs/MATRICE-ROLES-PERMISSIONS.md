@@ -86,3 +86,14 @@ Valeurs initiales :
 - moyenne annuelle : moyenne arithmétique des bulletins trimestriels publiés disponibles, avec un diviseur égal au nombre réel de trimestres publiés.
 
 La publication du bulletin annuel est une action de direction : le Proviseur, le Censeur et l'Administrateur peuvent la déclencher selon les permissions REPORT_CARD_PUBLISH. Le système ne crée aucune note fictive pour un trimestre non réalisé.
+
+
+## Résultats annuels et décisions du conseil (V14)
+
+- **Promoteur** et **Secrétaire** : `ANNUAL_RESULT_READ` pour consulter les classements et résultats.
+- **Censeur** : `ANNUAL_RESULT_READ` et `ANNUAL_DECISION_PROPOSE` pour préparer les propositions du conseil.
+- **Proviseur** : consultation, préparation, validation/transmission des décisions et configuration des seuils (`ANNUAL_DECISION_REVIEW`, `ANNUAL_DECISION_POLICY_MANAGE`).
+- **Administrateur** : toutes les permissions.
+- Les classements ne comprennent que les élèves disposant d'un bulletin annuel publié. Les égalités partagent le même rang.
+- Une proposition d'exclusion ne peut pas être approuvée par l'établissement ; elle peut uniquement être transmise à l'autorité compétente.
+- Les seuils d'appréciation sont configurables par le Proviseur et constituent des paramètres internes, non des seuils réglementaires nationaux.
