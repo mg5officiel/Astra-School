@@ -146,6 +146,8 @@ export default function App() {
   const [showPasswordForm, setShowPasswordForm] = useState(() => !!readSession()?.mustChangePassword);
 
   const can = (permission: string) => !!session?.permissions.includes(permission);
+  const canViewStudentDirectory = can('STUDENT_READ') && can('ENROLLMENT_READ')
+    && (!session?.roles.includes('ENSEIGNANT') || session.roles.some(role => role !== 'ENSEIGNANT'));
   const canReadFinance = can('PAYMENT_READ') || can('FINANCE_OVERVIEW');
   const canCreatePayment = can('PAYMENT_CREATE');
   const canCancelPayment = can('PAYMENT_CANCEL');
@@ -273,8 +275,8 @@ export default function App() {
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="sidebar-brand"><div className="brand-icon"><GraduationCap size={23} /></div><div><strong>Astra-School</strong><small>GESTION SCOLAIRE</small></div><button className="icon-button sidebar-close" onClick={() => setMobileNav(false)} aria-label="Fermer le menu"><X size={18} /></button></div>
       <div className="school-switch"><span className="school-avatar">AS</span><div><b>Établissement</b><small>Administration scolaire</small></div><ChevronDown size={15} /></div>
-      {(can('STUDENT_READ') && can('ENROLLMENT_READ')) || canViewPedagogy || canViewGradebook || canViewSchoolLife || canViewScheduling ? <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav">
-        {can('STUDENT_READ') && can('ENROLLMENT_READ') && <button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button>}
+      {canViewStudentDirectory || canViewPedagogy || canViewGradebook || canViewSchoolLife || canViewScheduling ? <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav">
+        {canViewStudentDirectory && <button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button>}
         {canViewPedagogy && <button className={"nav-item " + (tab === 'pedagogy' ? 'active' : '')} onClick={() => { setTab('pedagogy'); setMobileNav(false); }}><BookOpen size={18}/><span>Organisation pédagogique</span>{tab === 'pedagogy' && <span className="nav-active-dot"/>}</button>}
         {canViewGradebook && <button className={"nav-item " + (tab === 'gradebook' ? 'active' : '')} onClick={() => { setTab('gradebook'); setMobileNav(false); }}><ClipboardList size={18}/><span>Périodes et notes</span>{tab === 'gradebook' && <span className="nav-active-dot"/>}</button>}
         {canViewCouncil && <button className={"nav-item " + (tab === 'council' ? 'active' : '')} onClick={() => { setTab('council'); setMobileNav(false); }}><ShieldCheck size={18}/><span>Conseils de classe</span>{tab === 'council' && <span className="nav-active-dot"/>}</button>}
@@ -313,7 +315,7 @@ export default function App() {
         {session.mustChangePassword && <div className="alert alert-warning page-alert"><ShieldCheck size={17} /><span>Votre compte doit modifier son mot de passe avant de poursuivre les opérations.</span><button className="btn btn-secondary btn-small" onClick={() => setShowPasswordForm(true)}>Modifier maintenant</button></div>}
         {loading && <div className="loading-line"><LoaderCircle className="spin" size={16} /> Actualisation des données…</div>}
 
-        {tab === 'students' && <StudentsPage token={session.accessToken} permissions={session.permissions} years={years} yearId={yearId} onNotice={setNotice} />}
+        {tab === 'students' && canViewStudentDirectory && <StudentsPage token={session.accessToken} permissions={session.permissions} years={years} yearId={yearId} onNotice={setNotice} />}
         {tab === 'pedagogy' && <PedagogyPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
         {tab === 'gradebook' && <GradebookPage token={session.accessToken} permissions={session.permissions} roles={session.roles} yearId={yearId} onNotice={setNotice} />}
         {tab === 'council' && <ClassCouncilPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
