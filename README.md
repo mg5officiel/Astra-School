@@ -1,51 +1,68 @@
 # Astra-School
 
-Application de gestion scolaire conçue pour **un seul lycée privé d'enseignement secondaire général au Mali**, avec fonctionnement sans Internet sur le réseau local de l'établissement.
+Application de gestion scolaire conçue pour **un seul établissement privé d'enseignement secondaire général au Mali**, avec fonctionnement sans Internet sur le réseau local de l'établissement.
 
-## Objectifs
+## Objectifs et règles confirmées
 
-Astra-School centralise les dossiers des élèves, les inscriptions, la vie scolaire, les notes, les bulletins et les opérations financières. L'application est conçue pour être simple à utiliser par le personnel de l'établissement et évolutive sans complexité multi-établissements.
+Astra-School centralise les dossiers et inscriptions des élèves, l'organisation pédagogique, les notes, les résultats annuels, la vie scolaire, les emplois du temps, les compositions/examens blancs et les opérations financières.
 
-## Stack technique
-
-- **Backend :** Java 21, Spring Boot 3.5, Spring Security, API REST.
-- **Frontend :** React 18, TypeScript, Vite, Tailwind CSS, Lucide React.
-- **Base de données :** PostgreSQL 16+.
-- **Migrations :** Flyway.
-- **Architecture :** monolithe modulaire, serveur local central et postes clients sur LAN.
-
-## Règles métier financières confirmées
-
+Règles financières :
 | Frais | Élève régulier | Élève non régulier |
 |---|---|---|
 | Scolarité | Non applicable | Applicable |
 | Tenue scolaire | Applicable | Applicable |
 | Masse de garantie | Applicable | Applicable |
 
-Les tarifs sont paramétrables par année scolaire et éventuellement par niveau. Les paiements partiels, les reçus, les soldes et les annulations tracées sont prévus.
+L'inscription initiale ordinaire se fait en 10e année. Les années suivantes relèvent de la progression annuelle ou du redoublement ; le dossier et le matricule de l'élève sont conservés.
 
-## Identité de l'établissement et bulletins
+## Stack technique
 
-Les informations de l'établissement (nom, logo, devise, adresse, contacts, Académie d'Enseignement, CAP et autres mentions) sont paramétrables. Les bulletins finalisés conservent un instantané de leur en-tête pour préserver les documents historiques.
+- **Backend :** Java 21, Spring Boot 3.5, Spring Security, API REST.
+- **Frontend :** React 18, TypeScript, Vite, Tailwind CSS, Lucide React.
+- **Base de données :** PostgreSQL 16.
+- **Migrations :** Flyway.
+- **Déploiement :** Docker Compose, Nginx et serveur local sur le LAN.
+
+## Fonctionnalités présentes sur la branche de fondations
+
+- Authentification JWT, initialisation du premier administrateur, changement de mot de passe et gestion des rôles/utilisateurs.
+- Gestion des élèves, responsables, inscriptions, progressions, transferts, départs et archivage.
+- Organisation pédagogique, affectations, périodes, évaluations, saisie et validation des notes.
+- Prévisualisation et publication des bulletins trimestriels et annuels.
+- Classements et workflow des conseils de classe.
+- Présences, retards et suivi disciplinaire.
+- Emplois du temps, salles, compositions, examens blancs et émargement.
+- Barèmes, créances, paiements partiels, reçus et annulations traçables.
+- Administration du profil établissement et des années scolaires.
+
+Les documents scolaires imprimables (procès-verbaux, convocations, attestations, certificats et bulletins PDF) ont été volontairement différés. Le téléversement du logo depuis l'interface n'est pas encore disponible.
 
 ## Fonctionnement local
 
-Le serveur de l'établissement héberge l'API, PostgreSQL et les fichiers. Les postes accèdent à l'application par navigateur via le réseau local. Internet n'est pas requis pour les opérations courantes. Si le serveur ou le LAN est indisponible, les opérations sur la base centrale sont interrompues : aucune synchronisation locale différée n'est prétendue.
+Le serveur de l'établissement héberge l'API, PostgreSQL et l'interface web. Les postes accèdent à l'application par navigateur sur le réseau local. Internet n'est pas requis pour les opérations courantes après préparation et chargement des images Docker.
+
+« Hors ligne » signifie sans Internet, mais avec le serveur local et le LAN disponibles. Si le serveur ou le réseau local tombe, les opérations nécessitant la base centrale sont interrompues ; aucune synchronisation multi-postes différée n'est prétendue.
 
 ## Documentation
 
 - [Cahier des charges](docs/CAHIER_DES_CHARGES.md)
 - [Architecture technique](docs/ARCHITECTURE.md)
 - [Modèle de données](docs/DATABASE.md)
+- [Matrice des rôles et permissions](docs/MATRICE-ROLES-PERMISSIONS.md)
+- [Déploiement hors ligne](docs/DEPLOIEMENT-HORS-LIGNE.md)
+- [API d'administration](docs/API-ADMINISTRATION.md)
+- [API des années scolaires](docs/API-ANNEES-SCOLAIRES.md)
 
-## Démarrage de la base locale
+## Démarrage en développement
 
-```bash
-docker compose up -d database
-```
+Créer un fichier \`.env\` à partir de \`.env.example\`, remplacer les secrets et lancer :
 
-Configurer ensuite les variables de connexion PostgreSQL du backend. Remplacer les mots de passe d'exemple avant toute utilisation réelle.
+\`\`\`bash
+docker compose up -d
+\`\`\`
+
+Pour une installation hors ligne, il faut d'abord construire les images sur une machine de préparation et les exporter ; suivre [le guide de déploiement](docs/DEPLOIEMENT-HORS-LIGNE.md).
 
 ## État du projet
 
-Le dépôt est en phase de fondation. Les migrations initiales du modèle scolaire et financier sont en place ; l'authentification, les écrans métier et les tests d'intégration restent à développer et valider.
+La branche \`feature/fondations-astra-school\` contient les fondations backend et les interfaces métier principales. Les workflows CI backend et frontend vérifient les migrations, la compilation, les tests backend et le build/type-check frontend. Le déploiement sur le matériel réel, les tests de recette avec les utilisateurs du lycée, la procédure de sauvegarde/restauration en conditions réelles et le module documentaire restent à valider ou à réaliser.
