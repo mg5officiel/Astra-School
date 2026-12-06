@@ -178,3 +178,59 @@ Pour ouvrir : `{ "status": "OPEN" }`. Pour clôturer : `{ "status": "CLOSED" }`.
 Cycle autorisé : `DRAFT → OPEN → CLOSED`. L'ouverture exige une affectation active, une période ouverte et une année scolaire ouverte. Une évaluation clôturée n'est pas rouverte par cette route. La saisie des notes sera limitée aux évaluations ouvertes.
 
 Les créations et changements de statut sont inscrits dans le journal d'audit. La validation finale des notes et la publication des bulletins seront traitées dans les prochaines étapes.
+
+
+## Saisie et validation des notes
+
+### Consulter la liste de classe pour une évaluation
+
+`GET /api/pedagogy/assessments/{assessmentId}/grades`
+
+Permission : `GRADE_READ`.
+
+La réponse contient les élèves actifs de la classe, y compris ceux dont la note n'a pas encore été saisie. Les enseignants ne peuvent consulter que les évaluations de leurs propres affectations.
+
+### Saisir ou corriger une note
+
+`PUT /api/pedagogy/assessments/{assessmentId}/grades/{enrollmentId}`
+
+Permission : `GRADE_ENTRY` (Secrétaire, Enseignant et Administrateur).
+
+```json
+{
+  "score": 15.5,
+  "comment": "Bon travail"
+}
+```
+
+La note doit être comprise entre zéro et le barème de l'évaluation. L'élève doit avoir une inscription active dans la classe et l'année de l'évaluation. La saisie est autorisée uniquement si l'évaluation, la période et l'année sont ouvertes. Un enseignant ne peut intervenir que sur ses propres affectations.
+
+Une note déjà soumise ne peut plus être modifiée par la saisie courante. Si le Censeur la rejette, la Secrétaire ou l'enseignant peut la corriger puis la soumettre à nouveau. Une note validée est verrouillée.
+
+### Soumettre les notes au Censeur
+
+`POST /api/pedagogy/assessments/{assessmentId}/grades/submit`
+
+Permission : `GRADE_ENTRY`.
+
+Soumet toutes les notes encore au statut `ENTERED` de l'évaluation. La réponse indique le nombre de notes soumises.
+
+### Valider ou rejeter une note
+
+`PATCH /api/pedagogy/grades/{gradeId}/review`
+
+Permission : `GRADE_REVIEW` (Censeur, Proviseur et Administrateur).
+
+Valider :
+
+```json
+{ "status": "VALIDATED", "comment": "Note vérifiée" }
+```
+
+Rejeter :
+
+```json
+{ "status": "REJECTED", "comment": "Motif du rejet" }
+```
+
+Un motif est obligatoire en cas de rejet. L'identité du réviseur et la date de décision sont conservées. Seules les notes soumises peuvent être examinées. La validation verrouille la note ; le rejet permet une correction et une nouvelle soumission.
