@@ -43,9 +43,13 @@ class LoginAttemptServiceTest {
     }
 
     @Test
+    @SuppressWarnings({"rawtypes", "unchecked"})
     void enforcesMinimumPositiveConfiguration() {
-        new LoginAttemptService(jdbc, 0, 0).recordSuccess(UUID.randomUUID());
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(1), eq(1), eq("user")))
+                .thenReturn(List.of());
 
-        verify(jdbc).update(anyString(), any(UUID.class));
+        new LoginAttemptService(jdbc, 0, 0).recordFailure("user");
+
+        verify(jdbc).query(anyString(), any(RowMapper.class), eq(1), eq(1), eq("user"));
     }
 }
