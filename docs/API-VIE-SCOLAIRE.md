@@ -109,3 +109,16 @@ Le statut peut être `REVIEWED` ou `CANCELLED`. Un incident examiné ou annulé 
 - **Secrétaire, Économe et Promoteur** : aucun accès nominatif à ces données par défaut.
 
 Les modifications de présence et les opérations disciplinaires sont enregistrées dans `audit_log`. Les tables ne permettent pas la suppression physique des événements disciplinaires.
+
+
+## Espace de travail « Vie scolaire » (interface)
+
+L'interface React `AttendancePage` regroupe le registre quotidien des présences et le suivi disciplinaire :
+- sélection de la classe, de la date et de la séance (matin/après-midi) ;
+- affichage de tous les élèves actifs, en distinguant les présences non renseignées ;
+- saisie ou correction individuelle du statut présent/absent/en retard, avec durée du retard et justification éventuelle ;
+- indicateurs de présents, absents, retards et lignes non renseignées ;
+- consultation des incidents par classe, saisie par le Surveillant général et examen/annulation par la direction selon les permissions ;
+- dates obligatoires à l'écran pour une exclusion temporaire et justification obligatoire lorsque le responsable légal est déclaré informé.
+
+La saisie est désactivée dans l'interface lorsque l'année scolaire est clôturée ; les données restent consultables. Chaque présence est enregistrée individuellement, car l'API ne propose pas de route de saisie en lot. L'interface ne génère aucune sanction automatique.
