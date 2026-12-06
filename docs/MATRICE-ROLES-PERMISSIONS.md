@@ -145,3 +145,13 @@ Les notes des compositions et examens blancs restent dans les évaluations exist
 - **Annuaire des enseignants** : l'API dédiée ne retourne que les comptes actifs portant le rôle ENSEIGNANT et exige `TEACHER_ASSIGNMENT_MANAGE`. Un enseignant ne peut donc pas consulter l'annuaire complet.
 - **Coefficients** : `SUBJECT_COEFFICIENT_READ` et `SUBJECT_COEFFICIENT_MANAGE` conservent les droits existants. Les coefficients sont définis par année, classe et matière.
 - Les créations et désactivations sont journalisées. Les classes et matières utilisées dans des opérations actives ne peuvent pas être désactivées.
+
+
+## Historique des redoublements antérieurs (V30)
+
+- **Secrétaire** : `STUDENT_REPEAT_HISTORY_MANAGE` pour saisir les redoublements antérieurs, examiner les pièces scolaires et confirmer la vérification du dossier.
+- **Proviseur** : même permission pour superviser et corriger la vérification ; l'approbation d'un redoublement reste protégée par le contrôle des limites configurées.
+- **Administrateur** : toutes les permissions.
+- **Enseignant, SG, Économe et Promoteur** : aucun accès à la modification de cet historique.
+- Toute nouvelle entrée ou annulation rouvre la vérification. Les entrées annulées sont conservées.
+- Une décision `REPEAT` ne peut pas être approuvée tant que le dossier n'a pas été explicitement marqué comme vérifié.
