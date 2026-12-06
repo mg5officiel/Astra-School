@@ -164,6 +164,16 @@ class AccountSecurityPostgresIntegrationTest {
     }
 
     @Test
+    void teachersCanUseAssignedPedagogyButCannotReadGlobalStudentDirectories() {
+        assertFalse(hasPermission("ENSEIGNANT", "STUDENT_READ"));
+        assertFalse(hasPermission("ENSEIGNANT", "ENROLLMENT_READ"));
+        assertTrue(hasPermission("ENSEIGNANT", "TEACHER_ASSIGNMENT_READ"));
+        assertTrue(hasPermission("ENSEIGNANT", "ASSESSMENT_READ"));
+        assertTrue(hasPermission("ENSEIGNANT", "GRADE_READ"));
+        assertTrue(hasPermission("ENSEIGNANT", "GRADE_ENTRY"));
+    }
+
+    @Test
     void failedLoginDoesNotChangeDisabledAccount() {
         UUID user = createUser("ENSEIGNANT");
         jdbc.update("UPDATE app_user SET is_enabled = FALSE WHERE id = ?", user);
