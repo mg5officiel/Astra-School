@@ -67,3 +67,8 @@ La migration `V7__pedagogical_foundation.sql` ajoute :
 Le Censeur configure les périodes, affectations, coefficients et évaluations. La Secrétaire et les enseignants peuvent saisir les notes avec `GRADE_ENTRY), mais la validation relève du Censeur via `GRADE_REVIEW`. L'enseignant doit être filtré par ses affectations effectives. Le Proviseur dispose de droits de consultation et de supervision.
 
 **Attention :** V7 livre le schéma et les attributions initiales de permissions ; les endpoints, services de contrôle de périmètre, écrans, calculs et bulletins restent à implémenter. Les permissions ne constituent pas à elles seules une API fonctionnelle.
+
+
+## Gestion des années scolaires
+
+La migration V10 introduit `ACADEMIC_YEAR_READ` et `ACADEMIC_YEAR_MANAGE`. Le Proviseur et l'Administrateur peuvent créer, ouvrir et clôturer une année scolaire. Les autres rôles métier disposent uniquement de la consultation du calendrier annuel. Une seule année peut être ouverte/active à la fois.
