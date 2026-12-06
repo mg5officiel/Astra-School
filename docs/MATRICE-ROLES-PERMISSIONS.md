@@ -66,7 +66,7 @@ La migration `V7__pedagogical_foundation.sql` ajoute :
 
 Le Censeur configure les périodes, affectations, coefficients et évaluations. La Secrétaire et les enseignants peuvent saisir les notes avec `GRADE_ENTRY), mais la validation relève du Censeur via `GRADE_REVIEW`. L'enseignant doit être filtré par ses affectations effectives. Le Proviseur dispose de droits de consultation et de supervision.
 
-**Attention :** V7 livre le schéma et les attributions initiales de permissions ; les endpoints, services de contrôle de périmètre, écrans, calculs et bulletins restent à implémenter. Les permissions ne constituent pas à elles seules une API fonctionnelle.
+**État actualisé :** les API et services de périodes, affectations, coefficients, évaluations, notes, calculs et bulletins sont implémentés. Les interfaces de gestion des classes, matières, affectations et coefficients sont en cours de livraison sur la branche de fondations.
 
 
 ## Gestion des années scolaires
@@ -135,3 +135,13 @@ Les contrôles de chevauchement sont réalisés en base pour la classe, l'enseig
 - **Promoteur et Économe** : aucun accès par défaut.
 
 Les notes des compositions et examens blancs restent dans les évaluations existantes. Le module d'examens organise les séances, les salles, les surveillants, les listes de candidats et l'émargement.
+
+
+## Catalogue pédagogique et affectations (V28)
+
+- **Classes et séries** : `CLASS_MANAGE` permet au Proviseur, au Censeur et à l'Administrateur de créer et désactiver les classes. La désactivation est refusée si des inscriptions ou affectations actives subsistent.
+- **Matières** : `SUBJECT_CATALOG_READ` est accordée au Proviseur, au Censeur et à l'Administrateur ; `SUBJECT_CATALOG_MANAGE` est réservée au Censeur et à l'Administrateur.
+- **Affectations** : `TEACHER_ASSIGNMENT_READ` permet la consultation avec filtrage des affectations propres à l'enseignant ; `TEACHER_ASSIGNMENT_MANAGE` est réservée au Censeur et à l'Administrateur.
+- **Annuaire des enseignants** : l'API dédiée ne retourne que les comptes actifs portant le rôle ENSEIGNANT et exige `TEACHER_ASSIGNMENT_MANAGE`. Un enseignant ne peut donc pas consulter l'annuaire complet.
+- **Coefficients** : `SUBJECT_COEFFICIENT_READ` et `SUBJECT_COEFFICIENT_MANAGE` conservent les droits existants. Les coefficients sont définis par année, classe et matière.
+- Les créations et désactivations sont journalisées. Les classes et matières utilisées dans des opérations actives ne peuvent pas être désactivées.
