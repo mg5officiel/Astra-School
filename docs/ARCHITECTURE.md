@@ -126,3 +126,12 @@ Définir temporairement `ASTRA_BOOTSTRAP_TOKEN` sur le serveur, puis appeler `PO
 ## Cloisonnement par année scolaire
 
 Les classes sont rattachées à une année scolaire et les inscriptions relient chaque élève à sa classe pour une année donnée. Les données annuelles (notes, présences, emplois du temps, examens et opérations financières) doivent conserver cette clé de rattachement, directement ou via une relation annuelle vérifiable. Une clôture d'année doit rendre l'historique non modifiable par les opérations ordinaires, sans empêcher sa consultation autorisée. Les tables des notes, présences, emplois du temps, examens, dépenses et paie restent à développer ; leur modèle devra respecter cette règle dès leur création.
+
+
+## Socle pédagogique annuel (V7)
+
+Le modèle pédagogique sépare les périodes scolaires, les affectations des enseignants, les coefficients des matières, les évaluations et les notes. Chaque structure est reliée à une année scolaire, directement ou par une affectation annuelle. Les évaluations sont associées à une période et à une affectation classe/matière. Une note ne peut concerner qu'un élève inscrit dans cette classe pour la même année.
+
+Les périodes (trimestres, semestres ou périodes personnalisées), types d'évaluation, barèmes et coefficients sont paramétrables. Le système ne présume pas d'une formule de moyenne ou de passage non validée par l'établissement.
+
+La Secrétaire et les enseignants disposent de la permission de saisie `GRADE_ENTRY`. Le Censeur dispose de `GRADE_REVIEW` et des permissions de configuration pédagogique. La permission seule ne suffit pas : les futurs services devront vérifier l'affectation réelle, le périmètre de classe/matière, l'année ouverte et le statut de l'évaluation. Les notes validées ne sont pas modifiables directement.
