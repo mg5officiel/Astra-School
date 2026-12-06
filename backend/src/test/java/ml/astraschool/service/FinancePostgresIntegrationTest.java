@@ -132,6 +132,35 @@ class FinancePostgresIntegrationTest {
     }
 
     @Test
+    void paymentHistoryCanBeFilteredByAcademicYearWithoutLosingAllYearsView() {
+        UUID firstYear = createYear();
+        createPaidEnrollment(firstYear);
+        jdbc.update("UPDATE academic_year SET status = 'CLOSED', is_active = FALSE WHERE id = ?", firstYear);
+
+        UUID secondYear = createYear();
+        createPaidEnrollment(secondYear);
+
+        assertEquals(1, service.payments(null, firstYear).size());
+        assertEquals(1, service.payments(null, secondYear).size());
+        assertEquals(2, service.payments(null, null).size());
+    }
+
+    private UUID createPaidEnrollment(UUID year) {
+        UUID classId = createClass(year);
+        UUID actor = createActor();
+        UUID enrollment = createEnrollment(year, classId, "REGULIER");
+        createSchedule(year, "TENUE_SCOLAIRE", "25000");
+        transactions.execute(status -> service.generateCharges(year, actor));
+        UUID charge = jdbc.queryForObject(
+                "SELECT id FROM student_charge WHERE enrollment_id = ?", UUID.class, enrollment);
+        return transactions.execute(status -> service.registerPayment(
+                new PaymentRequest(enrollment, new BigDecimal("10000"), "CASH",
+                        null, "Test historique par année",
+                        java.util.List.of(new PaymentRequest.Allocation(
+                                charge, new BigDecimal("10000")))), actor));
+    }
+
+    @Test
     void databaseRejectsPaymentAllocatedAboveChargeBalanceAndRollsBackPayment() {
         UUID year = createYear();
         UUID classId = createClass(year);
