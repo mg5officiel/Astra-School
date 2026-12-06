@@ -134,6 +134,8 @@ public class GradingService {
         result.put("subjects", calculation.subjects());
         result.put("publishable", calculation.publishable());
         result.put("publicationBlockers", calculation.blockers());
+        result.put("alreadyPublished", hasQuarterlyReportCard(enrollmentId, periodId));
+        result.put("establishmentConfigured", establishmentConfigured());
         result.put("formula", formulaDescription(policy(calculation.academicYearId())) + ", puis moyenne générale pondérée par les coefficients des disciplines");
         return result;
     }
@@ -237,8 +239,17 @@ public class GradingService {
         result.put("availableTrimesterCount", calculation.availablePeriods().size());
         result.put("expectedTrimesterCount", 3);
         result.put("yearClosed", "CLOSED".equals(calculation.yearStatus()));
-        result.put("publishable", "CLOSED".equals(calculation.yearStatus())
-                && !calculation.availablePeriods().isEmpty());
+        boolean alreadyPublished = hasAnnualReportCard(enrollmentId, calculation.academicYearId());
+        boolean establishmentConfigured = establishmentConfigured();
+        List<String> blockers = new ArrayList<>();
+        if (!"CLOSED".equals(calculation.yearStatus())) blockers.add("L'année scolaire doit être clôturée.");
+        if (calculation.availablePeriods().isEmpty()) blockers.add("Aucun bulletin trimestriel publié n'est disponible.");
+        if (alreadyPublished) blockers.add("Un bulletin annuel est déjà publié pour cette inscription.");
+        if (!establishmentConfigured) blockers.add("La fiche de l'établissement doit être configurée.");
+        result.put("alreadyPublished", alreadyPublished);
+        result.put("establishmentConfigured", establishmentConfigured);
+        result.put("publicationBlockers", blockers);
+        result.put("publishable", blockers.isEmpty());
         result.put("formula", "Somme des moyennes trimestrielles publiées disponibles / nombre de trimestres disponibles");
         return result;
     }
@@ -443,10 +454,19 @@ public class GradingService {
             blockers.add("Le nombre minimal de matières avec moyenne complète n'est pas atteint.");
         }
         if (coefficientTotal.signum() == 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Aucune matière ne possède à la fois une moyenne de classe et une composition validée.");
+            blockers.add("Aucune matière ne possède une moyenne complète exploitable.");
         }
-        BigDecimal general = weightedTotal.divide(coefficientTotal, digits, rounding);
+        if (!"CLOSED".equals(context.periodStatus())) {
+            blockers.add("Le trimestre doit être clôturé avant la publication.");
+        }
+        if (hasQuarterlyReportCard(enrollmentId, periodId)) {
+            blockers.add("Un bulletin trimestriel est déjà publié pour cette inscription et ce trimestre.");
+        }
+        if (!establishmentConfigured()) {
+            blockers.add("La fiche de l'établissement doit être configurée avant la publication.");
+        }
+        BigDecimal general = GradingFormula.weightedGeneralAverage(
+                weightedTotal, coefficientTotal, digits, rounding);
         Map<String, Object> student = Map.of(
                 "studentNumber", context.studentNumber(),
                 "firstName", context.firstName(),
@@ -543,6 +563,25 @@ public class GradingService {
                 UUID.class, academicYearId);
         jdbc.queryForObject("SELECT id FROM grading_policy WHERE academic_year_id = ? FOR UPDATE",
                 UUID.class, academicYearId);
+    }
+
+    private boolean hasQuarterlyReportCard(UUID enrollmentId, UUID periodId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM report_card
+                               WHERE enrollment_id = ? AND school_period_id = ? AND status = 'PUBLISHED')
+                """, Boolean.class, enrollmentId, periodId));
+    }
+
+    private boolean hasAnnualReportCard(UUID enrollmentId, UUID academicYearId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM annual_report_card
+                               WHERE enrollment_id = ? AND academic_year_id = ? AND status = 'PUBLISHED')
+                """, Boolean.class, enrollmentId, academicYearId));
+    }
+
+    private boolean establishmentConfigured() {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM establishment_profile WHERE id = 1)", Boolean.class));
     }
 
     private Map<String, Object> establishmentHeader() {
