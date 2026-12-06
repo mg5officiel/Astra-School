@@ -236,21 +236,21 @@ Rejeter :
 Un motif est obligatoire en cas de rejet. L'identité du réviseur et la date de décision sont conservées. Seules les notes soumises peuvent être examinées. La validation verrouille la note ; le rejet permet une correction et une nouvelle soumission.
 
 
-## Règles de calcul des moyennes
+## Règles officielles de calcul des moyennes
 
-### Consulter le paramétrage
+Astra-School applique par défaut les modalités de calcul de l'article 6 de l'arrêté n°94-9439/MESSRS-CAB du 30 septembre 1994, publié au Journal officiel de la République du Mali du 15 janvier 1995. Les règles sont préchargées pour chaque année scolaire. Le Proviseur peut les ajuster avant la publication des bulletins de l'année concernée.
+
+### Consulter les règles
 
 `GET /api/pedagogy/grading-policy?academicYearId={uuid}`
 
 Permission : `GRADING_POLICY_READ`.
 
-Si aucune règle n'a encore été enregistrée, l'API renvoie des valeurs indicatives avec `configured: false`. La publication reste bloquée jusqu'à l'enregistrement explicite des paramètres.
-
 ### Configurer les règles
 
 `PUT /api/pedagogy/grading-policy`
 
-Permission : `GRADING_POLICY_MANAGE` (Censeur et Administrateur).
+Permission : `GRADING_POLICY_MANAGE` (Proviseur, Censeur et Administrateur).
 
 ```json
 {
@@ -258,42 +258,83 @@ Permission : `GRADING_POLICY_MANAGE` (Censeur et Administrateur).
   "gradeScale": 20,
   "roundingScale": 2,
   "roundingMode": "HALF_UP",
-  "missingGradePolicy": "EXCLUDE",
-  "minimumSubjectCount": 1
+  "missingGradePolicy": "BLOCK_PUBLICATION",
+  "minimumSubjectCount": 1,
+  "classworkWeight": 1,
+  "compositionWeight": 2
 }
 ```
 
-- `gradeScale` : barème de référence des moyennes (20 par défaut indicatif).
+- `gradeScale` : barème de référence, 20 par défaut.
+- `classworkWeight` : poids de la moyenne de classe, 1 par défaut.
+- `compositionWeight` : poids de la composition, 2 par défaut.
 - `roundingScale` : nombre de décimales conservées (0 à 4).
 - `roundingMode` : `HALF_UP`, `HALF_EVEN` ou `DOWN`.
-- `missingGradePolicy` : `EXCLUDE` exclut une matière sans note validée ; `BLOCK_PUBLICATION` interdit la publication si une matière configurée n'a aucune note validée.
+- `missingGradePolicy` : `BLOCK_PUBLICATION` bloque la publication si une matière n'a pas sa moyenne de classe ou sa composition ; `EXCLUDE` autorise l'exclusion de cette matière.
 - `minimumSubjectCount` : nombre minimal de matières calculables.
 
-Les notes validées sont ramenées au barème de référence puis moyennées par matière en utilisant le coefficient de chaque évaluation. La moyenne générale est ensuite pondérée par le coefficient de la matière. Les notes non validées bloquent toujours la publication. Les paramètres sont modifiables tant qu'aucun bulletin n'a été publié et que l'année n'est pas clôturée.
+Par défaut, la moyenne trimestrielle par discipline est :
 
-### Prévisualiser un bulletin
+`MTD = ((moyenne de classe × 1) + (note de composition × 2)) / 3`
+
+La moyenne de classe est la moyenne arithmétique des notes validées de type `INTERROGATION`, `DEVOIR` et `AUTRE`. La note de composition provient des évaluations de type `COMPOSITION`. Les notes sont ramenées au barème de référence avant calcul. Les coefficients des disciplines pondèrent ensuite la moyenne générale du trimestre.
+
+Les évaluations de type `EXAMEN_BLANC` sont conservées séparément et ne sont pas intégrées automatiquement à la moyenne de classe.
+
+Les paramètres de pondération sont modifiables par le Proviseur, le Censeur ou l'Administrateur tant qu'aucun bulletin n'a été publié et que l'année n'est pas clôturée. Les valeurs utilisées sont figées dans chaque bulletin publié.
+
+### Prévisualiser un bulletin trimestriel
 
 `GET /api/pedagogy/report-cards/preview?enrollmentId={uuid}&schoolPeriodId={uuid}`
 
 Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
 
-La prévisualisation retourne l'identité de l'élève, la classe, la période, les moyennes par matière, les coefficients, la moyenne générale, le nombre de notes en attente et les éventuels blocages de publication. Elle ne crée aucun document définitif.
+La période doit être de type `TRIMESTER`. La prévisualisation retourne les moyennes de classe et de composition, la moyenne de chaque discipline, les coefficients, la moyenne générale, les notes en attente et les blocages éventuels.
 
-### Publier un bulletin
+### Publier un bulletin trimestriel
 
 `POST /api/pedagogy/report-cards/publish?enrollmentId={uuid}&schoolPeriodId={uuid}`
 
-Permission : `REPORT_CARD_PUBLISH` (Censeur, Proviseur et Administrateur selon la matrice des rôles).
+Permission : `REPORT_CARD_PUBLISH`.
 
-Conditions : période clôturée, règles de calcul explicitement configurées, nombre minimal de matières atteint et aucune note en attente de validation. Un seul bulletin est autorisé par inscription et période.
+Conditions : trimestre clôturé, notes validées, moyenne de classe et composition disponibles selon le paramétrage, et nombre minimal de matières atteint. Un seul bulletin est autorisé par élève et trimestre.
 
-La publication enregistre une copie JSON immuable du contenu et de l'en-tête de l'établissement (nom, logo, adresse, contacts, Académie, CAP et informations complémentaires). Une modification ultérieure de la fiche établissement ne réécrit donc pas les bulletins publiés. Une correction ultérieure devra passer par une procédure explicite de révocation/rectification, pas par une modification silencieuse.
+### Bulletin annuel basé sur les trimestres disponibles
 
+Astra-School prévoit trois trimestres dans le calendrier habituel. En cas de perturbations, un établissement peut n'avoir que deux ou même un seul trimestre exploitable. Le bulletin annuel ne crée jamais de note zéro pour un trimestre absent et ne divise pas systématiquement par trois.
 
-### Consulter un bulletin publié
+La formule par défaut est :
+
+`MA = somme des moyennes des bulletins trimestriels publiés disponibles / nombre de bulletins trimestriels disponibles`
+
+Seuls les bulletins trimestriels effectivement publiés sont pris en compte. Ainsi, avec deux trimestres publiés à 12 et 14, la moyenne annuelle est 13/20. Avec un seul trimestre publié à 15, elle est 15/20.
+
+### Prévisualiser la moyenne annuelle
+
+`GET /api/pedagogy/report-cards/annual/preview?enrollmentId={uuid}`
+
+Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
+
+Retourne les trimestres effectivement disponibles, leurs moyennes et la moyenne annuelle calculée. La prévisualisation indique également si l'année est clôturée.
+
+### Publier le bulletin annuel
+
+`POST /api/pedagogy/report-cards/annual/publish?enrollmentId={uuid}`
+
+Permission : `REPORT_CARD_PUBLISH`.
+
+L'année scolaire doit être clôturée et au moins un bulletin trimestriel doit être publié. Le bulletin annuel conserve l'instantané des trimestres retenus, leur nombre, la moyenne annuelle et l'en-tête de l'établissement. Un seul bulletin annuel est autorisé par inscription et année.
+
+### Consulter un bulletin annuel publié
+
+`GET /api/pedagogy/report-cards/annual/{id}`
+
+Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
+
+### Consulter un bulletin trimestriel publié
 
 `GET /api/pedagogy/report-cards/{id}`
 
 Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
 
-Retourne les instantanés JSON du bulletin et de son en-tête, ainsi que son identifiant, son statut, sa moyenne générale et les informations de publication. La réponse utilise les données figées au moment de la publication, et non la fiche actuelle de l'établissement.
+Les instantanés publiés sont immuables : une modification ultérieure des paramètres ou de la fiche établissement ne modifie pas les anciens bulletins.
