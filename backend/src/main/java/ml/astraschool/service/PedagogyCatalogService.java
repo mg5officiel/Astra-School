@@ -56,7 +56,12 @@ public class PedagogyCatalogService {
 
     @Transactional(readOnly = true)
     public List<SchoolClassOption> listClasses(UUID academicYearId) {
-        return jdbc.query("""
+        return listClasses(academicYearId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SchoolClassOption> listClasses(UUID academicYearId, UUID teacherUserId) {
+        String sql = """
                 SELECT sc.id, sc.academic_year_id, sc.name,
                        cl.code AS class_level_code, cl.label AS class_level_label,
                        cl.display_order, ser.code AS series_code, ser.label AS series_label,
@@ -67,12 +72,31 @@ public class PedagogyCatalogService {
                   JOIN class_level cl ON cl.id = sc.class_level_id
                   LEFT JOIN series ser ON ser.id = sc.series_id
                  WHERE sc.academic_year_id = ? AND sc.is_active = TRUE
-                 ORDER BY cl.display_order, ser.code NULLS FIRST, sc.name
-                """, (rs, row) -> new SchoolClassOption(
-                rs.getObject("id", UUID.class), rs.getObject("academic_year_id", UUID.class),
-                rs.getString("name"), rs.getString("class_level_code"), rs.getString("class_level_label"),
-                rs.getInt("display_order"), rs.getString("series_code"), rs.getString("series_label"),
-                rs.getObject("capacity", Integer.class), rs.getInt("active_count")), academicYearId);
+                """;
+        if (teacherUserId != null) {
+            sql += """
+                 AND EXISTS (
+                     SELECT 1 FROM teacher_assignment ta
+                      WHERE ta.academic_year_id = sc.academic_year_id
+                        AND ta.school_class_id = sc.id
+                        AND ta.teacher_user_id = ?
+                        AND ta.is_active = TRUE
+                 )
+                """;
+            return jdbc.query(sql + " ORDER BY cl.display_order, ser.code NULLS FIRST, sc.name",
+                    (rs, row) -> new SchoolClassOption(
+                            rs.getObject("id", UUID.class), rs.getObject("academic_year_id", UUID.class),
+                            rs.getString("name"), rs.getString("class_level_code"), rs.getString("class_level_label"),
+                            rs.getInt("display_order"), rs.getString("series_code"), rs.getString("series_label"),
+                            rs.getObject("capacity", Integer.class), rs.getInt("active_count")),
+                    academicYearId, teacherUserId);
+        }
+        return jdbc.query(sql + " ORDER BY cl.display_order, ser.code NULLS FIRST, sc.name",
+                (rs, row) -> new SchoolClassOption(
+                        rs.getObject("id", UUID.class), rs.getObject("academic_year_id", UUID.class),
+                        rs.getString("name"), rs.getString("class_level_code"), rs.getString("class_level_label"),
+                        rs.getInt("display_order"), rs.getString("series_code"), rs.getString("series_label"),
+                        rs.getObject("capacity", Integer.class), rs.getInt("active_count")), academicYearId);
     }
 
     @Transactional
