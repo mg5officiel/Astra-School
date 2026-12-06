@@ -22,4 +22,10 @@ public class TeacherDirectoryController {
     public List<TeacherOption> list() {
         return catalog.listTeachers();
     }
+
+    @GetMapping("/exam-supervisors")
+    @PreAuthorize("hasAuthority('EXAM_MANAGE')")
+    public List<TeacherOption> examSupervisors() {
+        return catalog.listExamSupervisors();
+    }
 }
