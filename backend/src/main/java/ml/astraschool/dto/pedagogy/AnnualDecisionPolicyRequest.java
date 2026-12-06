@@ -14,5 +14,7 @@ public record AnnualDecisionPolicyRequest(
         @NotNull @DecimalMin("0.01") BigDecimal appreciationGood,
         @NotNull @DecimalMin("0.01") BigDecimal appreciationFairlyGood,
         @NotNull @DecimalMin("0.01") BigDecimal appreciationPassable,
-        @NotNull @DecimalMin("0.00") BigDecimal appreciationWeak
+        @NotNull @DecimalMin("0.00") BigDecimal appreciationWeak,
+        @NotNull @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(10) Integer maxTotalRepeats,
+        @NotNull @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(10) Integer maxRepeatsSameLevel
 ) {}
