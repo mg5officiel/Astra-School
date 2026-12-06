@@ -86,6 +86,7 @@ public class FinanceService {
                   JOIN fee_type ft ON ft.id = fs.fee_type_id
                  WHERE e.academic_year_id = ?
                    AND e.status = 'ACTIVE'
+                   AND fs.is_mandatory = TRUE
                    AND (fs.class_level_id IS NULL OR fs.class_level_id = sc.class_level_id)
                    AND (ft.code <> 'SCOLARITE' OR e.student_status = 'NON_REGULIER')
                 ON CONFLICT (enrollment_id, fee_schedule_id) DO NOTHING
@@ -125,15 +126,15 @@ public class FinanceService {
     @Transactional
     public UUID registerPayment(PaymentRequest request, UUID actorId) {
         var enrollment = jdbc.query("""
-                SELECT e.academic_year_id, e.status, ay.status AS year_status,
+                SELECT e.academic_year_id, ay.label AS academic_year_label, e.status, ay.status AS year_status,
                        st.student_number, st.first_name, st.last_name
                   FROM enrollment e
                   JOIN academic_year ay ON ay.id = e.academic_year_id
                   JOIN student st ON st.id = e.student_id
                  WHERE e.id = ? FOR UPDATE OF e
                 """, rs -> rs.next() ? new EnrollmentPaymentContext(
-                rs.getObject("academic_year_id", UUID.class), rs.getString("status"),
-                rs.getString("year_status"), rs.getString("student_number"),
+                rs.getObject("academic_year_id", UUID.class), rs.getString("academic_year_label"),
+                rs.getString("status"), rs.getString("year_status"), rs.getString("student_number"),
                 rs.getString("first_name"), rs.getString("last_name")) : null,
                 request.enrollmentId());
         if (enrollment == null || !"ACTIVE".equals(enrollment.status())
@@ -178,10 +179,15 @@ public class FinanceService {
                 VALUES (?, ?, ?, jsonb_build_object(
                     'paymentNumber', ?, 'studentNumber', ?, 'studentName', ?,
                     'amount', ?, 'paymentMethod', ?, 'paidAt', now(),
-                    'academicYearId', ?))
+                    'academicYearId', ?, 'academicYearLabel', ?,
+                    'establishment', (SELECT jsonb_build_object('name', name, 'slogan', slogan, 'address', address, 'phone', phone, 'email', email, 'academy', academy_name, 'cap', cap_name) FROM establishment_profile WHERE id = 1),
+                    'allocations', (SELECT COALESCE(jsonb_agg(jsonb_build_object('feeCode', ft.code, 'feeLabel', ft.label, 'amount', pa.amount_allocated)), '[]'::jsonb)
+                        FROM payment_allocation pa JOIN student_charge ch ON ch.id = pa.student_charge_id
+                        JOIN fee_schedule fs ON fs.id = ch.fee_schedule_id JOIN fee_type ft ON ft.id = fs.fee_type_id
+                        WHERE pa.payment_id = ?)))
                 """, receiptNumber, paymentId, actorId, paymentNumber,
                 enrollment.studentNumber(), enrollment.firstName() + " " + enrollment.lastName(),
-                request.amount(), request.paymentMethod(), enrollment.yearId());
+                request.amount(), request.paymentMethod(), enrollment.yearId(), enrollment.yearLabel(), paymentId);
         audit(actorId, "PAYMENT_CONFIRMED", "PAYMENT", paymentId,
                 "{\"paymentNumber\":\"" + paymentNumber + "\",\"receiptNumber\":\"" + receiptNumber + "\"}");
         return paymentId;
@@ -272,6 +278,6 @@ public class FinanceService {
                 """, actorId, action, entityType, entityId.toString(), details);
     }
 
-    private record EnrollmentPaymentContext(UUID yearId, String status, String yearStatus,
+    private record EnrollmentPaymentContext(UUID yearId, String yearLabel, String status, String yearStatus,
             String studentNumber, String firstName, String lastName) {}
 }
