@@ -20,7 +20,7 @@ public class TeacherAssignmentService {
         this.jdbc = jdbc;
     }
 
-    public List<TeacherAssignmentSummary> list(UUID academicYearId, UUID schoolClassId) {
+    public List<TeacherAssignmentSummary> list(UUID academicYearId, UUID schoolClassId, UUID teacherUserId) {
         Boolean yearExists = jdbc.queryForObject(
                 "SELECT EXISTS(SELECT 1 FROM academic_year WHERE id = ?)",
                 Boolean.class, academicYearId);
@@ -44,6 +44,10 @@ public class TeacherAssignmentService {
         if (schoolClassId != null) {
             sql += " AND ta.school_class_id = ?";
             args.add(schoolClassId);
+        }
+        if (teacherUserId != null) {
+            sql += " AND ta.teacher_user_id = ?";
+            args.add(teacherUserId);
         }
         sql += " ORDER BY sc.name, s.name, teacher_name";
 
