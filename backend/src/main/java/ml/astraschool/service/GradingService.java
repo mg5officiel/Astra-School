@@ -528,10 +528,10 @@ public class GradingService {
     }
 
     private void lockAcademicYear(UUID academicYearId) {
-        jdbc.query("SELECT id FROM academic_year WHERE id = ? FOR UPDATE",
-                rs -> rs.next(), academicYearId);
-        jdbc.query("SELECT id FROM grading_policy WHERE academic_year_id = ? FOR UPDATE",
-                rs -> rs.next(), academicYearId);
+        jdbc.queryForObject("SELECT id FROM academic_year WHERE id = ? FOR UPDATE",
+                UUID.class, academicYearId);
+        jdbc.queryForObject("SELECT id FROM grading_policy WHERE academic_year_id = ? FOR UPDATE",
+                UUID.class, academicYearId);
     }
 
     private Map<String, Object> establishmentHeader() {
