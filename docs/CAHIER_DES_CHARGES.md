@@ -98,3 +98,8 @@ Les classements sont établis par classe à partir des bulletins annuels publié
 ## Emplois du temps et organisation des salles
 
 Le Censeur organise les emplois du temps hebdomadaires des classes et les affectations de salles à partir des affectations pédagogiques. Le système doit empêcher qu'une classe, un enseignant ou une salle soit utilisé dans deux cours qui se chevauchent. Les jours planifiables vont du lundi au samedi ; les horaires et salles restent configurables. Les brouillons sont préparés avant publication. Une séance publiée ne se modifie pas silencieusement : elle est annulée avec un motif, puis remplacée par une nouvelle séance. Les enseignants consultent uniquement leurs cours publiés.
+
+
+## Organisation des compositions et examens blancs
+
+Le Censeur doit pouvoir planifier les compositions trimestrielles et examens blancs à partir des évaluations pédagogiques existantes. Chaque séance précise la salle, les horaires, les consignes et les surveillants. La liste des candidats est produite depuis les inscriptions actives de la classe. Le système contrôle la capacité des salles et interdit les chevauchements pour une classe, une salle ou un surveillant. Le Surveillant général réalise l'émargement (présent, absent, retard, absence excusée) uniquement sur les séances qui lui sont attribuées. La publication rend la séance consultable ; la clôture exige que tous les candidats aient un statut d'émargement. Les notes demeurent dans le module de notes.
