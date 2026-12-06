@@ -26,8 +26,16 @@ public class TeacherAssignmentController {
     @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_READ')")
     public List<TeacherAssignmentSummary> list(
             @RequestParam UUID academicYearId,
-            @RequestParam(required = false) UUID schoolClassId) {
-        return assignments.list(academicYearId, schoolClassId);
+            @RequestParam(required = false) UUID schoolClassId,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        boolean teacherOnly = actor.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ENSEIGNANT"))
+                && actor.getAuthorities().stream().noneMatch(a ->
+                a.getAuthority().equals("ROLE_ADMINISTRATEUR")
+                        || a.getAuthority().equals("ROLE_PROVISEUR")
+                        || a.getAuthority().equals("ROLE_CENSEUR"));
+        return assignments.list(academicYearId, schoolClassId,
+                teacherOnly ? actor.getId() : null);
     }
 
     @PostMapping
