@@ -143,6 +143,7 @@ public class TimetableService {
 
     @Transactional
     public UUID create(TimetableEntryRequest request, UUID actorId) {
+        validateWeekday(request.weekday());
         validateTimeRange(request.startTime(), request.endTime());
         AssignmentContext assignment = assignment(request.teacherAssignmentId());
         ensureYearEditable(assignment.academicYearId());
@@ -166,6 +167,7 @@ public class TimetableService {
 
     @Transactional
     public void update(UUID entryId, TimetableEntryRequest request, UUID actorId) {
+        validateWeekday(request.weekday());
         validateTimeRange(request.startTime(), request.endTime());
         String currentStatus = jdbc.query("""
                 SELECT status FROM timetable_entry WHERE id = ?
@@ -280,8 +282,15 @@ public class TimetableService {
         }
     }
 
+    private void validateWeekday(Integer weekday) {
+        if (weekday == null || !TimetableRules.isValidWeekday(weekday)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Le jour doit être compris entre lundi (1) et samedi (6).");
+        }
+    }
+
     private void validateTimeRange(LocalTime start, LocalTime end) {
-        if (start == null || end == null || !end.isAfter(start)) {
+        if (!TimetableRules.hasValidTimeRange(start, end)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "L'heure de fin doit être postérieure à l'heure de début.");
         }
