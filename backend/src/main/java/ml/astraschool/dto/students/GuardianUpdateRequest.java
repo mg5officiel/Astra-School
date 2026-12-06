@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Size;
 public record GuardianUpdateRequest(
         @NotBlank @Size(max = 100) String firstName,
         @NotBlank @Size(max = 100) String lastName,
-        @NotBlank @Size(max = 60) String relationship,
         @NotBlank @Size(max = 40) String phone,
         @Email @Size(max = 180) String email,
         @Size(max = 500) String address,
