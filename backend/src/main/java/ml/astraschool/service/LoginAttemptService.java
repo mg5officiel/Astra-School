@@ -42,7 +42,7 @@ public class LoginAttemptService {
                 maxFailedAttempts, lockMinutes, username);
 
         for (FailureState state : updated) {
-            if (state.attempts() == maxFailedAttempts || state.attempts() % maxFailedAttempts == 0) {
+            if (state.lockedUntil() != null && state.attempts() >= maxFailedAttempts) {
                 jdbc.update("""
                         INSERT INTO audit_log(actor_user_id, action, entity_type, entity_id, details)
                         VALUES (NULL, 'LOGIN_TEMPORARY_LOCK', 'APP_USER', ?,
