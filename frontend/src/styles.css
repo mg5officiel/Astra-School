@@ -67,3 +67,13 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .gradebook-page .table-wrap{max-height:calc(100vh - 360px);overflow:auto}
 .gradebook-page .status-pill{white-space:nowrap}
 @media(max-width:760px){.gradebook-page .welcome-row{flex-direction:column}.gradebook-page .heading-actions{width:100%;flex-wrap:wrap}.gradebook-page .panel-heading-wrap{align-items:flex-start;flex-direction:column}.gradebook-page .panel-heading-wrap select{max-width:none;width:100%}.gradebook-page .table-wrap{max-height:none}.gradebook-page .grade-review{min-width:150px}}
+
+
+/* Grading policy */
+.grading-policy-panel { padding: 22px; }
+.grading-policy-form { display: grid; gap: 20px; }
+.grading-policy-form .form-grid-two { margin: 0; }
+.grading-policy-form label { display: flex; flex-direction: column; gap: 7px; color: var(--text-primary); font-size: 13px; font-weight: 600; }
+.grading-policy-form label input, .grading-policy-form label select { width: 100%; min-height: 42px; border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; background: var(--surface); color: var(--text-primary); font: inherit; }
+.grading-policy-form label small { color: var(--text-muted); font-size: 11px; font-weight: 400; }
+.grading-policy-form .rule-note { margin: 0; }
