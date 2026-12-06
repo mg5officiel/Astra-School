@@ -177,8 +177,7 @@ public class StudentEnrollmentService {
         jdbc.update("""
                 UPDATE enrollment SET school_class_id = ?, updated_at = now() WHERE id = ?
                 """, request.targetClassId(), enrollmentId);
-        audit(actorId, "ENROLLMENT_TRANSFERRED", "ENROLLMENT", enrollmentId,
-                "{\"reason\":\"" + request.reason().replace("\"", "'") + "\"}");
+        audit(actorId, "ENROLLMENT_TRANSFERRED", "ENROLLMENT", enrollmentId, "{}");
     }
 
     @Transactional(readOnly = true)
