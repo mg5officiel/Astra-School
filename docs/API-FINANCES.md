@@ -13,6 +13,7 @@ Toutes les routes sont sous `/api/finance` et exigent une authentification JWT. 
 - L'annulation conserve le paiement, le reçu, ses affectations et le motif ; les soldes sont recalculés en excluant le paiement annulé.
 - Les numéros de paiement et de reçu sont générés côté serveur. Le reçu conserve un instantané JSON des informations au moment de l'encaissement.
 - Les barèmes ayant déjà généré des créances et les reçus émis sont protégés contre les modifications destructrices.
+- Depuis V25, les données d'un paiement confirmé sont immuables : seule l'annulation motivée est permise. Les affectations de paiement et les preuves d'annulation ne peuvent pas être modifiées ; une correction passe par l'annulation puis un nouvel encaissement.
 
 ## Routes
 
