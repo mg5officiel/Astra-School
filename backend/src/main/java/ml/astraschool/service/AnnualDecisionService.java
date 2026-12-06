@@ -215,28 +215,38 @@ public class AnnualDecisionService {
                 .divide(context.gradeScale(), 4, java.math.RoundingMode.HALF_UP);
         String outcome = request.outcome().trim().toUpperCase();
         boolean intermediate = "10E".equals(context.classLevelCode()) || "11E".equals(context.classLevelCode());
+        boolean terminal = "12E".equals(context.classLevelCode());
         if (!List.of("PASS", "REPEAT", "EXCLUSION_PROPOSED", "PENDING_COUNCIL").contains(outcome)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Décision proposée non reconnue.");
         }
-        if (!intermediate && !"PENDING_COUNCIL".equals(outcome)) {
+        if (!intermediate && !terminal && !"PENDING_COUNCIL".equals(outcome)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Pour ce niveau, la décision doit être examinée par le conseil de classe sans seuil automatique.");
+                    "Pour ce niveau, la décision doit être examinée par le conseil de classe.");
         }
-        if (intermediate && "PASS".equals(outcome)
+        if (terminal && "PASS".equals(outcome)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La 12e année est une classe de fin de cycle : aucune décision de passage en classe supérieure n'est générée.");
+        }
+        if ((intermediate || terminal) && "PASS".equals(outcome)
                 && onTwenty.compareTo(context.passThreshold()) < 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Le seuil réglementaire de passage n'est pas atteint.");
         }
-        if (intermediate && "REPEAT".equals(outcome)
+        if ((intermediate || terminal) && "REPEAT".equals(outcome)
                 && (onTwenty.compareTo(context.repeatMinimum()) < 0
                     || onTwenty.compareTo(context.passThreshold()) >= 0)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Le redoublement proposé doit correspondre à la tranche prévue par le paramétrage.");
         }
-        if (intermediate && "EXCLUSION_PROPOSED".equals(outcome)
+        if ((intermediate || terminal) && "EXCLUSION_PROPOSED".equals(outcome)
                 && onTwenty.compareTo(context.repeatMinimum()) >= 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "La moyenne ne correspond pas au seuil de proposition d'exclusion.");
+        }
+        if (terminal && "PENDING_COUNCIL".equals(outcome)
+                && onTwenty.compareTo(context.passThreshold()) < 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Pour une moyenne inférieure au seuil de passage, le conseil doit proposer un redoublement ou transmettre une proposition d'exclusion.");
         }
 
         UUID decisionId;
