@@ -12,6 +12,8 @@ import ml.astraschool.dto.students.StudentUpdateRequest;
 import ml.astraschool.dto.students.StudentAcademicHistory;
 import ml.astraschool.dto.students.EnrollmentCancellationRequest;
 import ml.astraschool.dto.students.StudentSummary;
+import ml.astraschool.dto.students.StudentDepartureRequest;
+import ml.astraschool.dto.students.StudentDepartureSummary;
 import ml.astraschool.security.SchoolUserDetails;
 import ml.astraschool.service.StudentEnrollmentService;
 import org.springframework.http.HttpStatus;
@@ -55,6 +57,30 @@ public class StudentEnrollmentController {
     @PreAuthorize("hasAuthority('STUDENT_READ')")
     public StudentAcademicHistory academicHistory(@PathVariable UUID id) {
         return service.academicHistory(id);
+    }
+
+    @PostMapping("/students/{id}/departure")
+    @PreAuthorize("hasAuthority('ENROLLMENT_MANAGE')")
+    public Map<String, String> recordDeparture(@PathVariable UUID id,
+            @Valid @RequestBody StudentDepartureRequest request,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        service.recordDeparture(id, request, actor.getId());
+        return Map.of("message", "Départ de l'élève enregistré avec traçabilité.");
+    }
+
+    @PostMapping("/students/{id}/archive")
+    @PreAuthorize("hasAuthority('STUDENT_ARCHIVE')")
+    public Map<String, String> archiveStudent(@PathVariable UUID id,
+            @Valid @RequestBody EnrollmentCancellationRequest request,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        service.archiveStudent(id, request.reason(), actor.getId());
+        return Map.of("message", "Dossier élève archivé.");
+    }
+
+    @GetMapping("/students/{id}/lifecycle-events")
+    @PreAuthorize("hasAuthority('STUDENT_READ')")
+    public List<StudentDepartureSummary> lifecycleEvents(@PathVariable UUID id) {
+        return service.lifecycleEvents(id);
     }
 
     @GetMapping("/enrollments")
