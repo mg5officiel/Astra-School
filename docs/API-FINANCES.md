@@ -7,7 +7,7 @@ Toutes les routes sont sous `/api/finance` et exigent une authentification JWT. 
 - Les frais de scolarité (`SCOLARITE`) sont générés uniquement pour les inscriptions `NON_REGULIER`.
 - La tenue scolaire (`TENUE_SCOLAIRE`) et la masse de garantie (`MASSE_GARANTIE`) sont applicables à tous les élèves.
 - Un barème appartient à une année scolaire et peut cibler un niveau ; sans niveau, il s'applique à tous les niveaux.
-- La génération des créances est idempotente : relancer l'opération ne crée pas de doublons.
+- La génération des créances est idempotente : relancer l'opération ne crée pas de doublons. Elle ne génère automatiquement que les barèmes marqués obligatoires ; les frais optionnels ne sont pas facturés en masse.
 - Un paiement peut être réparti sur plusieurs créances de la même inscription. Le total affecté doit être exactement égal au montant encaissé.
 - Les paiements partiels sont pris en charge. Le solde est calculé à partir des affectations de paiements confirmés.
 - L'annulation conserve le paiement, le reçu, ses affectations et le motif ; les soldes sont recalculés en excluant le paiement annulé.
