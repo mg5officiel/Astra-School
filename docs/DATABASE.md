@@ -153,3 +153,13 @@ V16 ajoute :
 - `SCHEDULE_READ` pour la consultation avec périmètre par rôle.
 
 Un créneau est en brouillon, publié ou annulé. Les conflits de classe, d'enseignant et de salle sont vérifiés par trigger PostgreSQL avec verrous transactionnels. Les créneaux publiés ne peuvent pas être modifiés ; ils doivent être annulés avec motif. Les événements sont conservés et audités.
+
+
+## Migrations V17–V18 — compositions et examens blancs
+
+V17 ajoute :
+- `exam_session` : séance liée à une évaluation `COMPOSITION` ou `EXAMEN_BLANC`, avec salle, date, horaires, consignes, statut et traces de publication/clôture/annulation ;
+- `exam_session_supervisor` : surveillants désignés ;
+- `exam_candidate` : liste des candidats issue des inscriptions actives et état d'émargement.
+
+Les contrôles en base vérifient le type d'évaluation, la cohérence des dates et périodes, la capacité de salle, les chevauchements de classe et de salle, l'éligibilité des surveillants et l'appartenance des candidats à la classe/année. V18 empêche qu'un même surveillant soit affecté à deux épreuves simultanées, y compris en cas d'écritures concurrentes. Les listes et les émargements sont conservés ; une séance terminée ou annulée est verrouillée.
