@@ -10,7 +10,7 @@ type Level = { id: string; code: string; label: string };
 type Series = { id: string; code: string; label: string };
 type Assignment = { id: string; className: string; subjectName: string; teacherName: string; weeklyHours: number | null; active: boolean };
 type Coefficient = { id: string; className: string; subjectCode: string; subjectName: string; coefficient: number; active: boolean };
-type References = { classLevels: Level[]; series: Series[]; subjects: Subject[]; teachers: Teacher[] };
+type References = { classLevels: Level[]; series: Series[]; subjects: Subject[] };
 type Section = 'classes' | 'subjects' | 'assignments' | 'coefficients';
 
 export default function PedagogyPage({ token, permissions, yearId, onNotice }: Props) {
@@ -42,10 +42,11 @@ export default function PedagogyPage({ token, permissions, yearId, onNotice }: P
     if (viewSubjects) tasks.push(api<Subject[]>('/pedagogy/subjects', token).then(setSubjects));
     if (can('CLASS_MANAGE') || can('TEACHER_ASSIGNMENT_READ') || can('SUBJECT_CATALOG_READ')) {
       tasks.push(api<References>('/pedagogy/references', token).then(refs => {
-        setLevels(refs.classLevels); setSeries(refs.series); setTeachers(refs.teachers);
+        setLevels(refs.classLevels); setSeries(refs.series);
         if (!viewSubjects) setSubjects(refs.subjects);
       }));
     }
+    if (can('TEACHER_ASSIGNMENT_MANAGE')) tasks.push(api<Teacher[]>('/pedagogy/teachers', token).then(setTeachers));
     if (viewAssignments) tasks.push(api<Assignment[]>('/pedagogy/teacher-assignments?academicYearId=' + yearId, token).then(setAssignments));
     if (viewCoefficients) tasks.push(api<Coefficient[]>('/pedagogy/subject-coefficients?academicYearId=' + yearId, token).then(setCoefficients));
     try { await Promise.all(tasks); }
