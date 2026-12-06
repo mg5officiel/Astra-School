@@ -85,7 +85,7 @@ Le premier compte se crée une seule fois. Pendant que `ASTRA_BOOTSTRAP_TOKEN` e
 ```bash
 curl -X POST "http://127.0.0.1/api/setup/first-admin" \
   -H "Content-Type: application/json" \
-  -H "X-Setup-Token: VALEUR_AST​RA_BOOTSTRAP_TOKEN" \
+  -H "X-Setup-Token: VALEUR_DU_SECRET_INITIAL" \
   -d '{
     "username": "admin",
     "password": "REMPLACER_PAR_UN_MOT_DE_PASSE_FORT",
