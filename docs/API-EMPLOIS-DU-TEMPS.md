@@ -115,3 +115,14 @@ Les créneaux sont hebdomadaires et ne gèrent pas encore les exceptions calenda
 - **Promoteur et Économe** : pas d'accès par défaut.
 
 Toutes les créations, modifications, publications, annulations et opérations sur les salles sont journalisées dans `audit_log`.
+
+
+## Interface utilisateur
+
+L'espace React « Emplois du temps et examens » permet au Censeur de :
+- consulter les créneaux de l'année et filtrer par classe ;
+- créer et modifier les créneaux en brouillon à partir des affectations pédagogiques actives ;
+- affecter une salle facultative, choisir le jour et les heures, puis publier ou annuler avec motif ;
+- créer et désactiver des salles, avec affichage de leur capacité et de leur état.
+
+L'interface affiche les créneaux publiés et les brouillons autorisés par le périmètre du compte. Elle ne permet pas de modifier un créneau publié : il doit être annulé avec motif puis recréé. La sélection de classe est facultative pour les rôles qui n'ont pas accès au catalogue des classes.
