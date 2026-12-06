@@ -220,3 +220,9 @@ Permissions :
 - Archivage : `STUDENT_ARCHIVE` (Proviseur et Administrateur).
 
 Les statuts `TRANSFERRED`, `WITHDRAWN` et `ARCHIVED` ne peuvent pas être remis à `ACTIVE` par une simple modification du dossier. Une éventuelle réintégration doit faire l'objet d'une procédure administrative dédiée.
+
+
+## Consultation des classes pour l'interface d'inscription
+
+### GET /api/school-classes?academicYearId={uuid}
+Retourne les classes actives de l'année demandée, avec niveau, série, capacité configurée et effectif actuellement inscrit. Cette route est protégée par `ENROLLMENT_READ`. L'interface utilise ces données pour proposer uniquement des classes de l'année choisie et afficher les places occupées ; le serveur reste responsable du contrôle de capacité au moment de l'inscription ou du transfert.
