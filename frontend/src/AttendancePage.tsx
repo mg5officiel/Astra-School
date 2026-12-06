@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, dateLabel } from './lib/api';
-import { CalendarDays, Check, CircleAlert, ClipboardCheck, LoaderCircle, Plus, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import { Check, CircleAlert, ClipboardCheck, LoaderCircle, Plus, RefreshCw, ShieldAlert, X } from 'lucide-react';
 
 type Props = { token: string; permissions: string[]; yearId: string; onNotice: (message: string) => void };
 type SchoolClass = { id: string; name: string; classLevelCode: string; classLevelLabel: string; seriesLabel: string | null };
