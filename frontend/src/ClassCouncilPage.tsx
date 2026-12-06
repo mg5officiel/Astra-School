@@ -21,6 +21,9 @@ type Preview = {
   className: string; classLevelCode: string; annualReportCardId: string;
   generalAverage: number; averageOnTwenty: number; recommendation: string;
   passThreshold: number; repeatMinimum: number; ruleAppliedAutomatically: boolean; note: string;
+  repeatHistoryReviewed: boolean; previousApprovedRepeats: number;
+  previousApprovedRepeatsSameLevel: number; maxTotalRepeats: number;
+  maxRepeatsSameLevel: number; repeatAllowedByHistory: boolean;
 };
 const outcomes = [
   { value: 'PASS', label: 'Passage en classe supérieure' },
@@ -210,6 +213,13 @@ export default function ClassCouncilPage({ token, permissions, yearId, onNotice 
     {preview && <section className="panel council-preview"><div className="panel-heading"><div><div className="eyebrow">DOSSIER DE DÉLIBÉRATION</div><h3>{preview.student.lastName} {preview.student.firstName} · {preview.className}</h3><p>Matricule {preview.student.studentNumber} · Bulletin annuel publié</p></div></div>
       <div className="overview-metrics"><div className="report-summary-item"><span>Moyenne annuelle</span><strong>{Number(preview.averageOnTwenty).toFixed(2)} / 20</strong></div><div className="report-summary-item"><span>Seuil passage</span><strong>{preview.passThreshold} / 20</strong></div><div className="report-summary-item"><span>Seuil redoublement</span><strong>{preview.repeatMinimum} / 20</strong></div><div className="report-summary-item"><span>Recommandation</span><strong>{outcomeLabel(preview.recommendation)}</strong></div></div>
       <p className="rule-note">{preview.note}</p>
+      <div className={`alert ${preview.repeatHistoryReviewed && preview.repeatAllowedByHistory ? 'alert-success' : 'alert-warning'}`}>
+        <div><b>Historique des redoublements</b><p>
+          {preview.repeatHistoryReviewed
+            ? `${preview.previousApprovedRepeats} redoublement(s) antérieur(s) sur ${preview.maxTotalRepeats} autorisé(s) ; ${preview.previousApprovedRepeatsSameLevel} dans ce niveau sur ${preview.maxRepeatsSameLevel} autorisé(s).`
+            : 'Historique non vérifié : le Proviseur ne pourra pas approuver un redoublement tant que le Secrétariat n’aura pas confirmé les pièces scolaires antérieures.'}
+        </p></div>
+      </div>
       {canPropose && <div className="council-proposal"><label>Proposition du conseil<select value={outcome} onChange={e => setOutcome(e.target.value)}>{outcomes.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label><label>Motivation de la délibération<textarea rows={3} value={councilComment} onChange={e => setCouncilComment(e.target.value)} placeholder="Saisissez les éléments examinés par le conseil…"/></label><button className="btn btn-primary" disabled={saving || !councilComment.trim()} onClick={() => void propose()}>Enregistrer la proposition</button></div>}
     </section>}
     {reviewTarget && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setReviewTarget(null); }}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="council-review-title"><div className="modal-heading"><div><div className="eyebrow">VALIDATION DE LA DIRECTION</div><h3 id="council-review-title">Décision du Proviseur</h3></div><button className="icon-btn" onClick={() => setReviewTarget(null)} aria-label="Fermer"><X size={18}/></button></div><p>{reviewTarget.lastName} {reviewTarget.firstName} · {outcomeLabel(reviewTarget.proposedOutcome)}</p><label>Décision<select value={reviewStatus} onChange={e => setReviewStatus(e.target.value)}>{(reviewTarget.proposedOutcome === 'EXCLUSION_PROPOSED' ? [{value:'SUBMITTED_TO_AUTHORITY',label:'Transmettre à l’autorité'},{value:'REJECTED',label:'Rejeter'}] : [{value:'APPROVED',label:'Approuver'},{value:'REJECTED',label:'Rejeter'}]).map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label><label>Commentaire obligatoire<textarea rows={3} value={reviewComment} onChange={e => setReviewComment(e.target.value)} placeholder="Motif ou référence de la délibération…"/></label><div className="modal-actions"><button className="btn btn-secondary" onClick={() => setReviewTarget(null)}>Annuler</button><button className="btn btn-primary" disabled={saving || !reviewComment.trim()} onClick={() => void review()}>Confirmer la décision</button></div></section></div>}
