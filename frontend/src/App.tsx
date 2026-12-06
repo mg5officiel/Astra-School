@@ -10,8 +10,9 @@ import {
   type Payment, type Session,
 } from './lib/api';
 import StudentsPage from './StudentsPage';
+import PedagogyPage from './PedagogyPage';
 
-type Tab = 'overview' | 'charges' | 'payments' | 'schedules' | 'students';
+type Tab = 'overview' | 'charges' | 'payments' | 'schedules' | 'students' | 'pedagogy';
 type Receipt = Record<string, unknown>;
 
 const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -124,6 +125,7 @@ export default function App() {
   const canCreatePayment = can('PAYMENT_CREATE');
   const canCancelPayment = can('PAYMENT_CANCEL');
   const canConfigureFees = can('FEE_CONFIGURE');
+  const canViewPedagogy = can('CLASS_MANAGE') || can('ENROLLMENT_READ') || can('TEACHER_ASSIGNMENT_READ') || can('SUBJECT_CATALOG_READ') || can('SUBJECT_COEFFICIENT_READ');
 
   const loadData = useCallback(async () => {
     if (!session) return;
@@ -235,13 +237,16 @@ export default function App() {
   if (!session) return <Login onLogin={setSession} />;
 
   const activeYear = years.find(y => y.id === yearId);
-  const pageTitle = tab === 'students' ? 'Gestion des élèves' : (tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble');
+  const pageTitle = tab === 'students' ? 'Gestion des élèves' : tab === 'pedagogy' ? 'Organisation pédagogique' : (tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble');
 
   return <div className="app-layout">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="sidebar-brand"><div className="brand-icon"><GraduationCap size={23} /></div><div><strong>Astra-School</strong><small>GESTION SCOLAIRE</small></div><button className="icon-button sidebar-close" onClick={() => setMobileNav(false)} aria-label="Fermer le menu"><X size={18} /></button></div>
       <div className="school-switch"><span className="school-avatar">AS</span><div><b>Établissement</b><small>Administration scolaire</small></div><ChevronDown size={15} /></div>
-      {can('STUDENT_READ') && can('ENROLLMENT_READ') && <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav"><button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button></nav></>}
+      {(can('STUDENT_READ') && can('ENROLLMENT_READ')) || canViewPedagogy ? <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav">
+        {can('STUDENT_READ') && can('ENROLLMENT_READ') && <button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button>}
+        {canViewPedagogy && <button className={"nav-item " + (tab === 'pedagogy' ? 'active' : '')} onClick={() => { setTab('pedagogy'); setMobileNav(false); }}><BookOpen size={18}/><span>Gestion pédagogique</span>{tab === 'pedagogy' && <span className="nav-active-dot"/>}</button>}
+      </nav></> : null}
       <div className="nav-caption">ESPACE FINANCIER</div>
       <nav className="side-nav">
         {tabs.filter(t => t.id === 'overview' ? canReadFinance : t.id === 'charges' ? canReadFinance : t.id === 'payments' ? canReadFinance : canConfigureFees || can('FINANCE_OVERVIEW')).map(item => {
@@ -260,7 +265,7 @@ export default function App() {
     {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Fermer le menu" />}
     <main className="main-area">
       <header className="topbar">
-        <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button><div><div className="breadcrumb">Astra-School <span>/</span> {tab === 'students' ? 'Vie scolaire' : 'Finances'}</div><h1>{pageTitle}</h1></div></div>
+        <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button><div><div className="breadcrumb">Astra-School <span>/</span> {tab === 'students' ? 'Vie scolaire' : tab === 'pedagogy' ? 'Pédagogie' : 'Finances'}</div><h1>{pageTitle}</h1></div></div>
         <div className="topbar-actions">
           <label className="year-select"><CalendarDays size={16} /><select value={yearId} onChange={e => setYearId(e.target.value)} aria-label="Année scolaire">{years.map(y => <option key={y.id} value={y.id}>{y.label}{y.status === 'OPEN' ? ' · En cours' : ''}</option>)}</select><ChevronDown size={14} /></label>
           <div className="topbar-avatar">{session.username.slice(0, 1).toUpperCase()}</div>
@@ -274,6 +279,7 @@ export default function App() {
         {loading && <div className="loading-line"><LoaderCircle className="spin" size={16} /> Actualisation des données…</div>}
 
         {tab === 'students' && <StudentsPage token={session.accessToken} permissions={session.permissions} years={years} yearId={yearId} onNotice={setNotice} />}
+        {tab === 'pedagogy' && <PedagogyPage token={session.accessToken} permissions={session.permissions} yearId={yearId} onNotice={setNotice} />}
 
         {tab === 'overview' && <section>
           <div className="welcome-row"><div><div className="eyebrow">SUIVI FINANCIER</div><h2>Bonjour, {session.username}</h2><p>Voici la situation financière de {activeYear?.label ?? 'l’année scolaire sélectionnée'}.</p></div><button className="btn btn-secondary" onClick={() => void loadData()}><RefreshCw size={16} /> Actualiser</button></div>
