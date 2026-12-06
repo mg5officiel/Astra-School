@@ -149,6 +149,26 @@ class SchoolClassQueryPostgresIntegrationTest {
                 "SURVEILLANT_GENERAL", "ECONOME", "SECRETAIRE", "ENSEIGNANT")));
     }
 
+
+    @Test
+    void newlyCreatedPermissionsAreAutomaticallyGrantedToAdministrator() {
+        UUID permissionId = jdbc.queryForObject("""
+                INSERT INTO app_permission(code, label, module)
+                VALUES (?, 'Permission de test', 'TEST')
+                RETURNING id
+                """, UUID.class, "TEST_PERMISSION_" + token());
+
+        Integer grants = jdbc.queryForObject("""
+                SELECT count(*)
+                  FROM role_permission rp
+                  JOIN app_role r ON r.id = rp.role_id
+                 WHERE r.code = 'ADMINISTRATEUR'
+                   AND rp.permission_id = ?
+                """, Integer.class, permissionId);
+
+        assertEquals(1, grants);
+    }
+
     @Test
     void unknownAcademicYearReturnsAnEmptyList() {
         assertTrue(service.list(UUID.randomUUID()).isEmpty());
