@@ -16,6 +16,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -51,8 +52,11 @@ public class AuthController {
         try {
             authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.username(), request.password()));
-        } catch (AuthenticationException ex) {
+        } catch (BadCredentialsException ex) {
             loginAttempts.recordFailure(request.username());
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Identifiants invalides ou compte temporairement verrouillé.");
+        } catch (AuthenticationException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                     "Identifiants invalides ou compte temporairement verrouillé.");
         }
