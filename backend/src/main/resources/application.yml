@@ -28,3 +28,7 @@ app:
       access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
       # Jeton temporaire à définir uniquement pour créer le premier administrateur.
       bootstrap-token: ${ASTRA_BOOTSTRAP_TOKEN:}
+
+    login:
+      max-failed-attempts: ${LOGIN_MAX_FAILED_ATTEMPTS:5}
+      lock-minutes: ${LOGIN_LOCK_MINUTES:15}
