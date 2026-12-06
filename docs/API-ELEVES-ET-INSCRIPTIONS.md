@@ -67,3 +67,48 @@ Retourne l'historique des changements de classe.
 - `ENROLLMENT_MANAGE` : inscrire, réinscrire et transférer.
 
 Les frais ne sont pas créés automatiquement par cette API. Ils restent gérés par les barèmes de l'année scolaire et les règles de facturation déjà en place : la scolarité ne concerne que les élèves non réguliers, tandis que la tenue et la masse de garantie concernent tous les élèves.
+
+
+## Parents et tuteurs légaux
+
+Un élève peut être associé à plusieurs responsables légaux. Le lien indique le lien de parenté, le responsable principal et la réception des notifications. Le même responsable peut être associé à plusieurs élèves.
+
+### GET /api/students/{studentId}/guardians
+Liste les responsables associés à l'élève.
+
+### POST /api/students/{studentId}/guardians
+Crée un responsable légal et l'associe à l'élève dans une seule transaction.
+
+Payload :
+```json
+{
+  "firstName": "Mariam",
+  "lastName": "Traoré",
+  "relationship": "Mère",
+  "phone": "70...",
+  "email": "parent@example.com",
+  "address": "Bamako",
+  "profession": "Commerçante",
+  "primary": true,
+  "receivesNotifications": true
+}
+```
+
+Si `primary` vaut true, l'ancien responsable principal perd ce statut. Un seul responsable principal est autorisé par élève.
+
+### PATCH /api/students/{studentId}/guardians/{guardianId}
+Modifie les propriétés du lien : lien de parenté, responsable principal et réception des notifications.
+
+Payload :
+```json
+{
+  "relationship": "Père",
+  "primary": true,
+  "receivesNotifications": true
+}
+```
+
+### DELETE /api/students/{studentId}/guardians/{guardianId}
+Détache le responsable de cet élève. Le dossier du responsable légal n'est pas supprimé physiquement. L'opération est journalisée.
+
+Permissions : lecture avec `STUDENT_READ`, création/modification/détachement avec `STUDENT_UPDATE`.
