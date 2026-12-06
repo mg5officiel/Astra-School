@@ -90,3 +90,6 @@ Le compte enseignant doit être actif et porter le rôle `ENSEIGNANT`. La classe
 `POST /api/pedagogy/teacher-assignments/{id}/deactivate`
 
 Permission : `TEACHER_ASSIGNMENT_MANAGE`. La désactivation est tracée et ne supprime ni les évaluations ni les notes historiques.
+
+
+Les enseignants qui consultent cette route ne voient que leurs propres affectations. Le Censeur, le Proviseur et l'Administrateur disposent du périmètre de consultation correspondant à leurs permissions.
