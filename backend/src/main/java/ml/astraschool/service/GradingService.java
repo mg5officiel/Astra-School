@@ -267,6 +267,14 @@ public class GradingService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Aucun bulletin trimestriel publié n'est disponible pour calculer la moyenne annuelle.");
         }
+        if (hasAnnualReportCard(enrollmentId, academicYearId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Un bulletin annuel est déjà publié pour cette inscription.");
+        }
+        if (!establishmentConfigured()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La fiche de l'établissement doit être configurée avant la publication du bulletin annuel.");
+        }
 
         Map<String, Object> content = new LinkedHashMap<>();
         content.put("student", calculation.student());
