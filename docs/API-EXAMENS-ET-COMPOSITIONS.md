@@ -115,3 +115,27 @@ Une épreuve en brouillon ou publiée peut être annulée avec un motif. Une ép
 ## Limites actuelles
 
 Le module gère la planification, les salles, les surveillants, les candidats et l'émargement. Il ne génère pas encore les procès-verbaux imprimables, les convocations, les plans de placement, les feuilles de présence PDF ou les statistiques d'absence aux examens. Les notes restent dans le module d'évaluations et de saisie des notes.
+
+
+## Interface utilisateur
+
+L'espace React « Compositions et examens blancs » propose :
+- le calendrier des épreuves avec date héritée de l'évaluation, horaires, classe, discipline, salle, surveillants et effectif des candidats ;
+- la planification à partir d'une évaluation existante de type composition ou examen blanc ;
+- la sélection d'un ou plusieurs surveillants actifs (enseignants ou surveillants généraux) ;
+- la modification des brouillons, leur publication, leur clôture après émargement complet ou leur annulation motivée ;
+- la consultation de la liste des candidats et la saisie des statuts d'émargement.
+
+La date de l'épreuve reste celle de l'évaluation liée ; l'interface ne propose pas une seconde date indépendante. Les absences excusées exigent un motif. L'interface ne produit pas encore les convocations, procès-verbaux ou feuilles d'émargement imprimables : ces documents restent hors du périmètre actuel.
+
+### GET /api/pedagogy/teachers/exam-supervisors
+
+Retourne les comptes actifs ayant le rôle Enseignant ou Surveillant général, pour alimenter la sélection des surveillants.
+
+Permission : `EXAM_MANAGE`.
+
+### GET /api/pedagogy/exams/sessions/{sessionId}/supervisors
+
+Retourne les identifiants des surveillants déjà désignés, afin de permettre la modification d'un brouillon.
+
+Permission : `EXAM_READ`.
