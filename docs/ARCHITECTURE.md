@@ -144,3 +144,8 @@ La migration V13 applique par défaut l'article 6 de l'arrêté n°94-9439/MESSR
 Le Proviseur dispose de la permission GRADING_POLICY_MANAGE pour configurer les pondérations et paramètres avant publication. Le Censeur et l'Administrateur disposent également de cette permission. Les paramètres appliqués sont conservés dans l'instantané du bulletin.
 
 Le bulletin annuel utilise les seuls bulletins trimestriels publiés disponibles. Le diviseur est le nombre de trimestres disponibles (un, deux ou trois), afin de ne pas pénaliser automatiquement une classe qui n'a pas pu terminer les trois trimestres en raison de perturbations. La table annual_report_card conserve les moyennes trimestrielles retenues et l'instantané du résultat annuel.
+
+
+## Emplois du temps hebdomadaires
+
+Le module d'emploi du temps s'appuie sur les affectations pédagogiques existantes : une séance référence une affectation active, ce qui garantit la cohérence entre enseignant, matière, classe et année scolaire. Les salles sont gérées dans un référentiel dédié. Les créneaux hebdomadaires couvrent du lundi au samedi et possèdent un cycle brouillon / publié / annulé. Les conflits de classe, d'enseignant et de salle sont contrôlés en base, y compris lors d'écritures concurrentes. Les séances publiées sont immuables et leur annulation est motivée et auditée.
