@@ -420,3 +420,18 @@ Les instantanés publiés sont immuables : une modification ultérieure des para
 
 
 Le traitement des trimestres non réalisés est volontairement fondé sur les bulletins publiés disponibles : aucun trimestre manquant n'est remplacé par une moyenne nulle.
+
+
+## Parcours de travail dans l'interface Astra-School
+
+L'espace **Périodes et notes** consomme les routes ci-dessus sans contourner les contrôles du backend.
+
+- **Censeur** : crée les trimestres, ouvre et clôture les périodes, crée les évaluations, les ouvre et les clôture, puis examine les notes soumises.
+- **Secrétaire** : consulte les évaluations et le cahier de notes, saisit les notes des élèves de la classe concernée et soumet les notes au Censeur. Elle ne dispose pas des actions de validation.
+- **Enseignant** : consulte uniquement les évaluations de ses affectations et saisit les notes dans son périmètre d'enseignement.
+- **Proviseur** : dispose des consultations et actions de supervision prévues par ses permissions ; il ne remplace pas la saisie quotidienne.
+- **Administrateur** : dispose de l'ensemble des droits.
+
+Le cahier de notes affiche aussi les élèves actifs qui n'ont pas encore de note. Les statuts visibles sont : non saisie, saisie, soumise, validée et à corriger. Un rejet doit comporter un motif ; une note validée ne peut pas être écrasée par une saisie ordinaire.
+
+Les transitions sont imposées côté serveur : une période planifiée doit être ouverte avant d'être clôturée ; une évaluation doit être ouverte pour saisir les notes ; seules les notes soumises peuvent être validées ou rejetées. La fermeture d'une période empêche toute nouvelle saisie et préserve les données déjà enregistrées.
