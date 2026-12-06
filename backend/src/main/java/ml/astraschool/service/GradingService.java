@@ -226,6 +226,7 @@ public class GradingService {
         int scaleDigits = (Integer) policy.get("roundingScale");
         RoundingMode rounding = RoundingMode.valueOf((String) policy.get("roundingMode"));
         String missingPolicy = (String) policy.get("missingGradePolicy");
+        boolean configured = Boolean.TRUE.equals(policy.get("configured"));
         int minSubjects = (Integer) policy.get("minimumSubjectCount");
 
         List<Map<String, Object>> subjects = jdbc.query("""
@@ -271,12 +272,13 @@ public class GradingService {
         int counted = 0;
         int pending = 0;
         List<String> blockers = new ArrayList<>();
+        if (!configured) blockers.add("Configurez les règles de calcul de cette année avant de publier un bulletin.");
         for (Map<String, Object> subject : subjects) {
             BigDecimal average = (BigDecimal) subject.get("average");
             pending += ((Number) subject.get("pendingGrades")).intValue();
             if (average == null) {
                 if ("BLOCK_PUBLICATION".equals(missingPolicy)) {
-                    blockers.add("Aucune note validée pour la matière " + subject.get("subjectName()) + ".");
+                    blockers.add("Aucune note validée pour la matière " + subject.get("subjectName") + ".");
                 }
                 continue;
             }
