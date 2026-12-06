@@ -63,7 +63,7 @@ Permission : `SCHEDULE_MANAGE`.
 }
 ```
 
-`roomId` peut être `null) si le cours n'a pas encore de salle attribuée. L'affectation pédagogique détermine la classe, la matière, l'enseignant et l'année scolaire ; ces identifiants ne sont donc pas acceptés séparément dans le corps de la requête.
+`roomId` peut être `null` si le cours n'a pas encore de salle attribuée. L'affectation pédagogique détermine la classe, la matière, l'enseignant et l'année scolaire ; ces identifiants ne sont donc pas acceptés séparément dans le corps de la requête.
 
 Une année clôturée, une affectation inactive, une salle inactive, une plage horaire invalide ou un conflit entraîne le refus de l'opération.
 
