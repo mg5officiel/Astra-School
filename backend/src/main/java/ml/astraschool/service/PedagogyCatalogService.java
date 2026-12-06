@@ -108,8 +108,12 @@ public class PedagogyCatalogService {
         Boolean hasActiveEnrollments = jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM enrollment WHERE school_class_id = ? AND status = 'ACTIVE')
                 """, Boolean.class, id);
-        if (Boolean.TRUE.equals(hasActiveEnrollments)) throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Cette classe contient encore des inscriptions actives et ne peut pas être désactivée.");
+        Boolean hasActiveAssignments = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM teacher_assignment WHERE school_class_id = ? AND is_active = TRUE)
+                """, Boolean.class, id);
+        if (Boolean.TRUE.equals(hasActiveEnrollments) || Boolean.TRUE.equals(hasActiveAssignments))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cette classe possède encore des inscriptions ou des affectations actives et ne peut pas être désactivée.");
         int changed = jdbc.update("""
                 UPDATE school_class SET is_active = FALSE, updated_at = now()
                  WHERE id = ? AND is_active = TRUE
@@ -148,6 +152,12 @@ public class PedagogyCatalogService {
 
     @Transactional
     public void deactivateSubject(UUID id, UUID actorId) {
+        Boolean inUse = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM teacher_assignment WHERE subject_id = ? AND is_active = TRUE)
+                    OR EXISTS(SELECT 1 FROM class_subject_coefficient WHERE subject_id = ? AND is_active = TRUE)
+                """, Boolean.class, id, id);
+        if (Boolean.TRUE.equals(inUse)) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Cette matière est encore utilisée dans des affectations ou des coefficients actifs.");
         int changed = jdbc.update("""
                 UPDATE subject SET is_active = FALSE WHERE id = ? AND is_active = TRUE
                 """, id);
