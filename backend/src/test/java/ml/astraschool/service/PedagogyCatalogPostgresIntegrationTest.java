@@ -134,10 +134,11 @@ class PedagogyCatalogPostgresIntegrationTest {
         UUID disabledTeacher = createTeacher();
         jdbc.update("UPDATE app_user SET is_enabled = FALSE WHERE id = ?", disabledTeacher);
         var references = catalog.references();
+        var teachers = catalog.listTeachers();
         assertTrue(references.classLevels().stream().anyMatch(level -> level.code().equals("10E")));
         assertNotNull(references.series());
-        assertTrue(references.teachers().stream().anyMatch(teacher -> teacher.id().equals(enabledTeacher)));
-        assertFalse(references.teachers().stream().anyMatch(teacher -> teacher.id().equals(disabledTeacher)));
+        assertTrue(teachers.stream().anyMatch(teacher -> teacher.id().equals(enabledTeacher)));
+        assertFalse(teachers.stream().anyMatch(teacher -> teacher.id().equals(disabledTeacher)));
     }
 
     @Test
@@ -151,7 +152,7 @@ class PedagogyCatalogPostgresIntegrationTest {
         assertEquals("hasAuthority('SUBJECT_CATALOG_MANAGE')",
                 createSubject.getAnnotation(PreAuthorize.class).value());
         var teachers = TeacherDirectoryController.class.getMethod("list");
-        assertEquals("hasAuthority('TEACHER_ASSIGNMENT_READ')",
+        assertEquals("hasAuthority('TEACHER_ASSIGNMENT_MANAGE')",
                 teachers.getAnnotation(PreAuthorize.class).value());
     }
 
