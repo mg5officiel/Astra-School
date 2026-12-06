@@ -333,8 +333,13 @@ public class AnnualDecisionService {
         if ("REPEAT".equals(outcome) && "APPROVED".equals(status)) {
             // Serialize repeat approvals for a student to prevent concurrent decisions
             // from bypassing the configured historical limits.
-            jdbc.queryForObject("SELECT id FROM student WHERE id = ? FOR UPDATE",
-                    UUID.class, reviewContext.studentId());
+            Boolean historyReviewed = jdbc.query("""
+                    SELECT repeat_history_reviewed FROM student WHERE id = ? FOR UPDATE
+                    """, rs -> rs.next() && rs.getBoolean(1), reviewContext.studentId());
+            if (!Boolean.TRUE.equals(historyReviewed)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Le secrétariat doit d'abord vérifier et confirmer l'historique des redoublements de cet élève, y compris ses éventuels établissements précédents.");
+            }
             Map<String, Object> policy = jdbc.query("""
                     SELECT max_total_repeats, max_repeats_same_level
                       FROM annual_decision_policy
@@ -349,22 +354,32 @@ public class AnnualDecisionService {
             }, reviewContext.academicYearId(), reviewContext.classLevelId());
 
             Integer previousTotal = jdbc.queryForObject("""
-                    SELECT count(*)::int
-                      FROM annual_student_decision d
-                      JOIN enrollment e ON e.id = d.enrollment_id
-                     WHERE e.student_id = ? AND d.proposed_outcome = 'REPEAT'
-                       AND d.workflow_status = 'APPROVED' AND d.id <> ?
-                    """, Integer.class, reviewContext.studentId(), decisionId);
+                    SELECT (
+                        SELECT count(*) FROM annual_student_decision d
+                        JOIN enrollment e ON e.id = d.enrollment_id
+                        WHERE e.student_id = ? AND d.proposed_outcome = 'REPEAT'
+                          AND d.workflow_status = 'APPROVED' AND d.id <> ?
+                    ) + (
+                        SELECT count(*) FROM student_external_repeat_history h
+                        WHERE h.student_id = ? AND h.is_voided = FALSE
+                    ) AS total
+                    """, Integer.class, reviewContext.studentId(), decisionId,
+                    reviewContext.studentId());
             Integer previousSameLevel = jdbc.queryForObject("""
-                    SELECT count(*)::int
-                      FROM annual_student_decision d
-                      JOIN enrollment e ON e.id = d.enrollment_id
-                      JOIN school_class sc ON sc.id = e.school_class_id
-                     WHERE e.student_id = ? AND sc.class_level_id = ?
-                       AND d.proposed_outcome = 'REPEAT'
-                       AND d.workflow_status = 'APPROVED' AND d.id <> ?
+                    SELECT (
+                        SELECT count(*) FROM annual_student_decision d
+                        JOIN enrollment e ON e.id = d.enrollment_id
+                        JOIN school_class sc ON sc.id = e.school_class_id
+                        WHERE e.student_id = ? AND sc.class_level_id = ?
+                          AND d.proposed_outcome = 'REPEAT'
+                          AND d.workflow_status = 'APPROVED' AND d.id <> ?
+                    ) + (
+                        SELECT count(*) FROM student_external_repeat_history h
+                        WHERE h.student_id = ? AND h.class_level_id = ? AND h.is_voided = FALSE
+                    ) AS total
                     """, Integer.class, reviewContext.studentId(),
-                    reviewContext.classLevelId(), decisionId);
+                    reviewContext.classLevelId(), decisionId, reviewContext.studentId(),
+                    reviewContext.classLevelId());
 
             if (previousTotal >= (Integer) policy.get("maxTotal")) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -392,9 +407,11 @@ public class AnnualDecisionService {
 
     private DecisionContext decisionContext(UUID enrollmentId) {
         return jdbc.query("""
-                SELECT e.academic_year_id, e.school_class_id, e.status AS enrollment_status,
+                SELECT e.student_id, e.academic_year_id, e.school_class_id,
+                       e.status AS enrollment_status, st.repeat_history_reviewed,
                        st.student_number, st.first_name, st.last_name, sc.name AS class_name,
-                       cl.code AS class_level_code, arc.id AS annual_report_card_id,
+                       cl.id AS class_level_id, cl.code AS class_level_code,
+                       arc.id AS annual_report_card_id,
                        arc.general_average, arc.grade_scale,
                        dp.pass_threshold, dp.repeat_minimum
                   FROM enrollment e
@@ -421,8 +438,11 @@ public class AnnualDecisionService {
                     "studentNumber", rs.getString("student_number"),
                     "firstName", rs.getString("first_name"),
                     "lastName", rs.getString("last_name"));
-            return new DecisionContext(rs.getObject("academic_year_id", UUID.class),
-                    rs.getObject("school_class_id", UUID.class), rs.getString("class_name"),
+            return new DecisionContext(rs.getObject("student_id", UUID.class),
+                    rs.getObject("academic_year_id", UUID.class),
+                    rs.getObject("school_class_id", UUID.class),
+                    rs.getObject("class_level_id", UUID.class),
+                    rs.getBoolean("repeat_history_reviewed"), rs.getString("class_name"),
                     rs.getString("class_level_code"), rs.getObject("annual_report_card_id", UUID.class),
                     rs.getBigDecimal("general_average"), rs.getBigDecimal("grade_scale"),
                     rs.getBigDecimal("pass_threshold"), rs.getBigDecimal("repeat_minimum"), student);
@@ -440,7 +460,8 @@ public class AnnualDecisionService {
                                  UUID academicYearId, UUID classLevelId) {}
 
     private record DecisionContext(
-            UUID academicYearId, UUID schoolClassId, String className, String classLevelCode,
+            UUID studentId, UUID academicYearId, UUID schoolClassId, UUID classLevelId,
+            boolean repeatHistoryReviewed, String className, String classLevelCode,
             UUID annualReportCardId, BigDecimal average, BigDecimal gradeScale,
             BigDecimal passThreshold, BigDecimal repeatMinimum, Map<String, Object> student) {}
 }
