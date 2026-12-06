@@ -15,6 +15,7 @@ import javax.sql.DataSource;
 import ml.astraschool.dto.students.EnrollmentProgressionRequest;
 import ml.astraschool.dto.students.EnrollmentRequest;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -52,6 +53,11 @@ class StudentEnrollmentPostgresIntegrationTest {
         jdbc = new JdbcTemplate(dataSource);
         service = new StudentEnrollmentService(jdbc);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+    }
+
+    @AfterEach
+    void closeOpenTestYears() {
+        jdbc.update("UPDATE academic_year SET status = 'CLOSED', is_active = FALSE WHERE status = 'OPEN'");
     }
 
     @Test
@@ -181,10 +187,10 @@ class StudentEnrollmentPostgresIntegrationTest {
     private UUID createYear(String status) {
         String suffix = token();
         return jdbc.queryForObject("""
-                INSERT INTO academic_year(label, start_date, end_date, status)
-                VALUES (?, DATE '2025-10-01', DATE '2026-07-31', ?)
+                INSERT INTO academic_year(label, start_date, end_date, status, is_active)
+                VALUES (?, DATE '2025-10-01', DATE '2026-07-31', ?, ?)
                 RETURNING id
-                """, UUID.class, "IT-" + suffix, status);
+                """, UUID.class, "IT-" + suffix, status, "OPEN".equals(status));
     }
 
     private UUID createClass(UUID year, String levelCode, Integer capacity) {
