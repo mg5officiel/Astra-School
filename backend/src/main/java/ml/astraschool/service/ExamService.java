@@ -234,6 +234,19 @@ public class ExamService {
         String status = sessionStatus(sessionId);
         if (status == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Épreuve introuvable.");
         if (!"DRAFT".equals(status)) throw conflict("Seule une épreuve en brouillon peut être publiée.");
+        Long activeSupervisors = jdbc.queryForObject("""
+                SELECT count(*)
+                  FROM exam_session_supervisor ess
+                  JOIN app_user u ON u.id = ess.supervisor_user_id
+                 WHERE ess.exam_session_id = ? AND u.is_enabled = TRUE
+                """, Long.class, sessionId);
+        Long assignedSupervisors = jdbc.queryForObject("""
+                SELECT count(*) FROM exam_session_supervisor WHERE exam_session_id = ?
+                """, Long.class, sessionId);
+        if (assignedSupervisors == null || assignedSupervisors == 0
+                || !assignedSupervisors.equals(activeSupervisors)) {
+            throw conflict("Tous les surveillants désignés doivent disposer d'un compte actif avant publication.");
+        }
         try {
             int changed = jdbc.update("""
                     UPDATE exam_session
