@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Banknote, BookOpen, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList,
   Check, ChevronDown, CircleAlert, FileText, GraduationCap, LayoutDashboard,
-  LoaderCircle, LogOut, Menu, Plus, ReceiptText, RefreshCw, Search, ShieldCheck,
+  LoaderCircle, LogOut, Menu, Plus, ReceiptText, RefreshCw, Search, Settings, ShieldCheck,
   TrendingUp, Wallet, X,
 } from 'lucide-react';
 import {
