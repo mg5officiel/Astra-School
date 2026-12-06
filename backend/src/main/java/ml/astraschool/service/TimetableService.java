@@ -56,7 +56,7 @@ public class TimetableService {
             args.add(schoolClassId);
         }
         if (teacherUserId != null) {
-            sql += " AND ta.teacher_user_id = ?";
+            sql += " AND ta.teacher_user_id = ? AND te.status = 'PUBLISHED'";
             args.add(teacherUserId);
         }
         sql += " ORDER BY te.weekday, te.start_time, sc.name, subject_name";
