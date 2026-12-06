@@ -9,7 +9,7 @@ type Room = { id: string; code: string; name: string; capacity: number | null; a
 type Slot = { id: string; academicYearId: string; schoolClassId: string; className: string; teacherAssignmentId: string; subjectName: string; teacherUserId: string; teacherName: string; roomId: string | null; roomCode: string | null; roomName: string | null; weekday: number; startTime: string; endTime: string; status: string; publishedAt: string | null };
 type Assessment = { id: string; teacherAssignmentId: string; schoolClassId: string; className: string; subjectName: string; teacherName: string; title: string; assessmentType: string; assessmentDate: string; status: string };
 type Supervisor = { id: string; username: string; firstName: string; lastName: string };
-type Exam = { id: string; assessmentId: string; academicYearId: string; schoolClassId: string; className: string; subjectName: string; teacherName: string; assessmentTitle: string; assessmentType: string; roomId: string; roomCode: string; roomName: string; examDate: string; startTime: string; endTime: string; status: string; candidateCount: number; supervisors: string };
+type Exam = { id: string; assessmentId: string; academicYearId: string; schoolClassId: string; className: string; subjectName: string; teacherName: string; assessmentTitle: string; assessmentType: string; roomId: string; roomCode: string; roomName: string; examDate: string; startTime: string; endTime: string; status: string; candidateCount: number; supervisors: string; instructions: string | null };
 type Candidate = { enrollmentId: string; enrollmentNumber: string; studentNumber: string; firstName: string; lastName: string; attendanceStatus: string; attendanceNote: string | null };
 type Section = 'timetable' | 'rooms' | 'exams';
 const weekdays = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -42,6 +42,7 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
   const [modal, setModal] = useState<null | 'slot' | 'room' | 'exam'>(null);
   const [editSlot, setEditSlot] = useState<Slot | null>(null);
   const [selectedSupervisors, setSelectedSupervisors] = useState<string[]>([]);
+  const [editExam, setEditExam] = useState<Exam | null>(null);
 
   const load = useCallback(async () => {
     if (!yearId) { setClasses([]); setSlots([]); setExams([]); return; }
@@ -81,7 +82,7 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
   const activeRooms = rooms.filter(room => room.active);
 
   function openSlot(slot?: Slot) { setEditSlot(slot ?? null); setModal('slot'); }
-  function closeModal() { setModal(null); setEditSlot(null); }
+  function closeModal() { setModal(null); setEditSlot(null); setEditExam(null); }
   async function submitSlot(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget); setSaving(true); setError('');
     const body = { teacherAssignmentId: data.get('teacherAssignmentId'), roomId: data.get('roomId') || null,
@@ -111,12 +112,19 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
   async function submitExam(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget); setSaving(true); setError('');
     try {
-      await api('/pedagogy/exams/sessions', token, { method: 'POST', body: JSON.stringify({
+      const body = {
         assessmentId: data.get('assessmentId'), roomId: data.get('roomId'),
         startTime: data.get('startTime') + ':00', endTime: data.get('endTime') + ':00',
         instructions: data.get('instructions') || null, supervisorIds: selectedSupervisors,
-      }) });
-      closeModal(); setSelectedSupervisors([]); onNotice('Épreuve planifiée. La liste des candidats a été constituée automatiquement.'); await load();
+      };
+      if (editExam) {
+        await api('/pedagogy/exams/sessions/' + editExam.id, token, { method: 'PATCH', body: JSON.stringify(body) });
+        onNotice('Brouillon d’épreuve modifié.');
+      } else {
+        await api('/pedagogy/exams/sessions', token, { method: 'POST', body: JSON.stringify(body) });
+        onNotice('Épreuve planifiée. La liste des candidats a été constituée automatiquement.');
+      }
+      closeModal(); setSelectedSupervisors([]); await load();
     } catch (e) { setError(e instanceof Error ? e.message : 'Planification impossible.'); }
     finally { setSaving(false); }
   }
@@ -128,6 +136,13 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
   async function cancelSlot(slot: Slot) {
     const reason = window.prompt('Motif obligatoire de l’annulation du créneau :');
     if (reason?.trim()) await postAction('/pedagogy/timetable/entries/' + slot.id + '/cancel', 'Créneau annulé avec motif.', { reason: reason.trim() });
+  }
+  async function openExamEdit(exam: Exam) {
+    setError('');
+    try {
+      const ids = await api<string[]>('/pedagogy/exams/sessions/' + exam.id + '/supervisors', token);
+      setEditExam(exam); setSelectedSupervisors(ids); setModal('exam');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Impossible de charger les surveillants.'); }
   }
   async function cancelExam(exam: Exam) {
     const reason = window.prompt('Motif obligatoire de l’annulation de l’épreuve :');
@@ -178,10 +193,10 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
 
     {section === 'exams' && canReadExams && <section className="exam-workspace">
       <section className="panel table-panel">
-        <div className="panel-heading panel-heading-wrap"><div><h3>Calendrier des épreuves</h3><p>La date provient de l’évaluation pédagogique liée à la composition.</p></div>{canManageExams && <button className="btn btn-primary" onClick={() => { setSelectedSupervisors([]); setModal('exam'); }} disabled={!planifiableAssessments.length || !activeRooms.length || !supervisors.length}><Plus size={15}/> Planifier une épreuve</button>}</div>
+        <div className="panel-heading panel-heading-wrap"><div><h3>Calendrier des épreuves</h3><p>La date provient de l’évaluation pédagogique liée à la composition.</p></div>{canManageExams && <button className="btn btn-primary" onClick={() => { setEditExam(null); setSelectedSupervisors([]); setModal('exam'); }} disabled={!planifiableAssessments.length || !activeRooms.length || !supervisors.length}><Plus size={15}/> Planifier une épreuve</button>}</div>
         {!exams.length && !loading ? <div className="empty-state"><ClipboardList size={24}/><b>Aucune composition planifiée</b><span>Créez d’abord une évaluation de type composition ou examen blanc dans le cahier de notes.</span></div> :
         <div className="table-wrap"><table><thead><tr><th>DATE / HEURE</th><th>CLASSE</th><th>ÉPREUVE</th><th>SALLE</th><th>CANDIDATS</th><th>SURVEILLANTS</th><th>STATUT</th><th>ACTIONS</th></tr></thead><tbody>
-          {exams.map(exam => <tr key={exam.id}><td><b>{dateLabel(exam.examDate)}</b><small className="table-sub">{exam.startTime.slice(0,5)} – {exam.endTime.slice(0,5)}</small></td><td>{exam.className}</td><td><b>{exam.assessmentTitle}</b><small className="table-sub">{exam.subjectName} · {examTypeName(exam.assessmentType)}</small></td><td>{exam.roomCode} · {exam.roomName}</td><td>{exam.candidateCount}</td><td>{exam.supervisors || '—'}</td><td><span className={'status-pill ' + (exam.status === 'PUBLISHED' ? 'status-success' : exam.status === 'DRAFT' ? 'status-warning' : 'status-neutral')}>{statusName(exam.status)}</span></td><td><div className="row-actions"><button className="btn btn-small btn-secondary" onClick={() => setSelectedExamId(exam.id)}>Candidats</button>{canManageExams && exam.status === 'DRAFT' && <button className="btn btn-small btn-primary" onClick={() => void postAction('/pedagogy/exams/sessions/' + exam.id + '/publish', 'Épreuve publiée.')}>Publier</button>}{canManageExams && exam.status === 'PUBLISHED' && <button className="btn btn-small btn-secondary" onClick={() => { if (window.confirm('Clôturer cette épreuve ? Tous les candidats doivent avoir un statut d’émargement.')) void postAction('/pedagogy/exams/sessions/' + exam.id + '/complete', 'Épreuve clôturée.'); }}>Clôturer</button>}{canManageExams && ['DRAFT','PUBLISHED'].includes(exam.status) && <button className="btn btn-small btn-danger" onClick={() => void cancelExam(exam)}>Annuler</button>}</div></td></tr>)}
+          {exams.map(exam => <tr key={exam.id}><td><b>{dateLabel(exam.examDate)}</b><small className="table-sub">{exam.startTime.slice(0,5)} – {exam.endTime.slice(0,5)}</small></td><td>{exam.className}</td><td><b>{exam.assessmentTitle}</b><small className="table-sub">{exam.subjectName} · {examTypeName(exam.assessmentType)}</small></td><td>{exam.roomCode} · {exam.roomName}</td><td>{exam.candidateCount}</td><td>{exam.supervisors || '—'}</td><td><span className={'status-pill ' + (exam.status === 'PUBLISHED' ? 'status-success' : exam.status === 'DRAFT' ? 'status-warning' : 'status-neutral')}>{statusName(exam.status)}</span></td><td><div className="row-actions"><button className="btn btn-small btn-secondary" onClick={() => setSelectedExamId(exam.id)}>Candidats</button>{canManageExams && exam.status === 'DRAFT' && <><button className="btn btn-small btn-secondary" onClick={() => void openExamEdit(exam)}>Modifier</button><button className="btn btn-small btn-primary" onClick={() => void postAction('/pedagogy/exams/sessions/' + exam.id + '/publish', 'Épreuve publiée.')}>Publier</button></>}{canManageExams && exam.status === 'PUBLISHED' && <button className="btn btn-small btn-secondary" onClick={() => { if (window.confirm('Clôturer cette épreuve ? Tous les candidats doivent avoir un statut d’émargement.')) void postAction('/pedagogy/exams/sessions/' + exam.id + '/complete', 'Épreuve clôturée.'); }}>Clôturer</button>}{canManageExams && ['DRAFT','PUBLISHED'].includes(exam.status) && <button className="btn btn-small btn-danger" onClick={() => void cancelExam(exam)}>Annuler</button>}</div></td></tr>)}
         </tbody></table></div>}
       </section>
       {selectedExam && <section className="panel table-panel">
@@ -193,7 +208,7 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
 
     {modal && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) closeModal(); }}>
       <form className="modal-card timetable-modal" onSubmit={modal === 'slot' ? submitSlot : modal === 'room' ? submitRoom : submitExam}>
-        <div className="modal-head"><div><span className="eyebrow">ORGANISATION SCOLAIRE</span><h2>{modal === 'slot' ? (editSlot ? 'Modifier le créneau' : 'Ajouter un cours') : modal === 'room' ? 'Nouvelle salle' : 'Planifier une épreuve'}</h2></div><button type="button" className="icon-button" onClick={closeModal} aria-label="Fermer"><X size={18}/></button></div>
+        <div className="modal-head"><div><span className="eyebrow">ORGANISATION SCOLAIRE</span><h2>{modal === 'slot' ? (editSlot ? 'Modifier le créneau' : 'Ajouter un cours') : modal === 'room' ? 'Nouvelle salle' : editExam ? 'Modifier le brouillon d’épreuve' : 'Planifier une épreuve'}</h2></div><button type="button" className="icon-button" onClick={closeModal} aria-label="Fermer"><X size={18}/></button></div>
         {modal === 'slot' && <>
           <label>Affectation pédagogique<select name="teacherAssignmentId" required defaultValue={editSlot?.teacherAssignmentId ?? ''}><option value="">Choisir une affectation</option>{assignments.filter(item => item.active).map(item => <option key={item.id} value={item.id}>{item.className} · {item.subjectName} · {item.teacherName}</option>)}</select></label>
           <label>Salle<select name="roomId" defaultValue={editSlot?.roomId ?? ''}><option value="">Salle non définie</option>{activeRooms.map(room => <option key={room.id} value={room.id}>{room.code} · {room.name}{room.capacity ? ' (' + room.capacity + ' places)' : ''}</option>)}</select></label>
@@ -206,11 +221,11 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
           <label>Capacité maximale<input name="capacity" type="number" min="1" max="32767" placeholder="Ex. 45"/></label>
         </>}
         {modal === 'exam' && <>
-          <label>Évaluation (composition / examen blanc)<select name="assessmentId" required defaultValue=""><option value="">Choisir une évaluation</option>{planifiableAssessments.map(item => <option key={item.id} value={item.id}>{dateLabel(item.assessmentDate)} · {item.className} · {item.subjectName} · {item.title} ({examTypeName(item.assessmentType)})</option>)}</select></label>
-          <label>Salle<select name="roomId" required defaultValue=""><option value="">Choisir une salle</option>{activeRooms.map(room => <option key={room.id} value={room.id}>{room.code} · {room.name}{room.capacity ? ' (' + room.capacity + ' places)' : ''}</option>)}</select></label>
-          <div className="form-grid"><label>Début<input name="startTime" type="time" required defaultValue="08:00"/></label><label>Fin<input name="endTime" type="time" required defaultValue="10:00"/></label></div>
+          <label>Évaluation (composition / examen blanc)<select name="assessmentId" required defaultValue={editExam?.assessmentId ?? ''}><option value="">Choisir une évaluation</option>{planifiableAssessments.map(item => <option key={item.id} value={item.id}>{dateLabel(item.assessmentDate)} · {item.className} · {item.subjectName} · {item.title} ({examTypeName(item.assessmentType)})</option>)}</select></label>
+          <label>Salle<select name="roomId" required defaultValue={editExam?.roomId ?? ''}><option value="">Choisir une salle</option>{activeRooms.map(room => <option key={room.id} value={room.id}>{room.code} · {room.name}{room.capacity ? ' (' + room.capacity + ' places)' : ''}</option>)}</select></label>
+          <div className="form-grid"><label>Début<input name="startTime" type="time" required defaultValue={editExam?.startTime.slice(0,5) ?? '08:00'}/></label><label>Fin<input name="endTime" type="time" required defaultValue={editExam?.endTime.slice(0,5) ?? '10:00'}/></label></div>
           <label>Surveillants (enseignants ou surveillants généraux)<select multiple value={selectedSupervisors} onChange={e => setSelectedSupervisors(Array.from(e.target.selectedOptions, option => option.value))} required size={Math.min(5, Math.max(3, supervisors.length))}>{supervisors.map(person => <option key={person.id} value={person.id}>{person.lastName} {person.firstName} · {person.username}</option>)}</select><small className="form-help">Maintenez Ctrl (Windows/Linux) ou Commande (Mac) pour sélectionner plusieurs personnes.</small></label>
-          <label>Consignes (facultatif)<textarea name="instructions" rows={3} maxLength={2000} placeholder="Consignes particulières à l’attention des candidats…"/></label>
+          <label>Consignes (facultatif)<textarea name="instructions" rows={3} maxLength={2000} defaultValue={editExam?.instructions ?? ''} placeholder="Consignes particulières à l’attention des candidats…"/></label>
         </>}
         <div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={closeModal}>Annuler</button><button className="btn btn-primary" disabled={saving || (modal === 'exam' && selectedSupervisors.length === 0)}>{saving ? <LoaderCircle className="spin" size={15}/> : <Check size={15}/>} Enregistrer</button></div>
       </form>
