@@ -136,3 +136,8 @@ Variables de configuration :
 - `LOGIN_LOCK_MINUTES` : durée du verrouillage en minutes (défaut : `15`).
 
 Les tentatives ayant conduit à un verrouillage sont inscrites dans le journal d'audit. Une connexion réussie remet le compteur à zéro. Les comptes désactivés ou déjà verrouillés ne voient pas leur compteur prolongé par de nouvelles requêtes de connexion.
+
+
+## 10. Garantie de conservation d'un administrateur actif
+
+Les opérations de désactivation d'un compte administrateur et de retrait du rôle `ADMINISTRATEUR` sont sérialisées par verrouillage transactionnel de la ligne du rôle administrateur dans PostgreSQL. La vérification du dernier administrateur est répétée après acquisition du verrou. Cela évite que deux opérations concurrentes retirent simultanément les droits des deux derniers administrateurs.
