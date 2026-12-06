@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 
 import javax.sql.DataSource;
 
+import ml.astraschool.dto.pedagogy.AnnualDecisionPolicyRequest;
 import ml.astraschool.dto.pedagogy.AnnualDecisionReviewRequest;
 import ml.astraschool.dto.students.EnrollmentProgressionRequest;
 import ml.astraschool.dto.students.EnrollmentRequest;
@@ -363,6 +364,27 @@ class StudentEnrollmentPostgresIntegrationTest {
         assertEquals(0, guardianService.list(first).size());
         assertEquals(1, guardianService.list(second).size());
         assertEquals(1, jdbc.queryForObject("SELECT count(*)::int FROM legal_guardian WHERE id = ?", Integer.class, guardian));
+    }
+
+    @Test
+    void annualDecisionPolicyCanConfigureRepeatLimitsBeforeTheYearIsClosed() {
+        UUID year = createYear("OPEN");
+        UUID level = jdbc.queryForObject(
+                "SELECT id FROM class_level WHERE code = '10E'", UUID.class);
+        UUID actor = createActor();
+
+        transactions.execute(status -> {
+            annualDecisionService.savePolicy(new AnnualDecisionPolicyRequest(
+                    year, level, new java.math.BigDecimal("10"), new java.math.BigDecimal("7"),
+                    new java.math.BigDecimal("16"), new java.math.BigDecimal("14"),
+                    new java.math.BigDecimal("12"), new java.math.BigDecimal("10"),
+                    new java.math.BigDecimal("7"), 1, 0), actor);
+            return null;
+        });
+
+        var policy = annualDecisionService.policy(year, level);
+        assertEquals(1, policy.get("maxTotalRepeats"));
+        assertEquals(0, policy.get("maxRepeatsSameLevel"));
     }
 
     @Test
