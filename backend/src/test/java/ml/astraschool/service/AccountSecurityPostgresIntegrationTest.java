@@ -110,6 +110,25 @@ class AccountSecurityPostgresIntegrationTest {
     }
 
     @Test
+    void businessRolePermissionsRespectResponsibilityBoundaries() {
+        assertTrue(hasPermission("SECRETAIRE", "GRADE_ENTRY"));
+        assertFalse(hasPermission("SECRETAIRE", "GRADE_REVIEW"));
+        assertTrue(hasPermission("CENSEUR", "GRADE_REVIEW"));
+        assertTrue(hasPermission("ECONOME", "PAYMENT_CREATE"));
+        assertFalse(hasPermission("PROMOTEUR", "PAYMENT_CREATE"));
+        assertTrue(hasPermission("PROMOTEUR", "FINANCE_OVERVIEW"));
+        assertTrue(hasPermission("PROVISEUR", "USER_READ"));
+        assertFalse(hasPermission("PROVISEUR", "USER_CREATE"));
+        assertFalse(hasPermission("PROVISEUR", "ROLE_ASSIGN"));
+        assertEquals(jdbc.queryForObject("SELECT count(*) FROM app_permission", Integer.class),
+                jdbc.queryForObject("""
+                        SELECT count(*) FROM role_permission rp
+                        JOIN app_role r ON r.id = rp.role_id
+                        WHERE r.code = 'ADMINISTRATEUR'
+                        """, Integer.class));
+    }
+
+    @Test
     void locksAccountAfterConfiguredNumberOfBadPasswordsAndAuditsIt() {
         UUID user = createUser("SECRETAIRE");
         String username = username(user);
@@ -167,6 +186,17 @@ class AccountSecurityPostgresIntegrationTest {
             if (ex.getStatusCode().value() == 409) return false;
             throw ex;
         }
+    }
+
+    private boolean hasPermission(String role, String permission) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(
+                    SELECT 1 FROM app_role r
+                    JOIN role_permission rp ON rp.role_id = r.id
+                    JOIN app_permission p ON p.id = rp.permission_id
+                    WHERE r.code = ? AND p.code = ?
+                )
+                """, Boolean.class, role, permission));
     }
 
     private UUID createUser(String role) {
