@@ -9,8 +9,9 @@ import {
   api, dateLabel, money, type AcademicYear, type Charge, type FeeSchedule,
   type Payment, type Session,
 } from './lib/api';
+import StudentsPage from './StudentsPage';
 
-type Tab = 'overview' | 'charges' | 'payments' | 'schedules';
+type Tab = 'overview' | 'charges' | 'payments' | 'schedules' | 'students';
 type Receipt = Record<string, unknown>;
 
 const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -234,12 +235,13 @@ export default function App() {
   if (!session) return <Login onLogin={setSession} />;
 
   const activeYear = years.find(y => y.id === yearId);
-  const pageTitle = tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble';
+  const pageTitle = tab === 'students' ? 'Gestion des élèves' : (tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble');
 
   return <div className="app-layout">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="sidebar-brand"><div className="brand-icon"><GraduationCap size={23} /></div><div><strong>Astra-School</strong><small>GESTION SCOLAIRE</small></div><button className="icon-button sidebar-close" onClick={() => setMobileNav(false)} aria-label="Fermer le menu"><X size={18} /></button></div>
       <div className="school-switch"><span className="school-avatar">AS</span><div><b>Établissement</b><small>Administration scolaire</small></div><ChevronDown size={15} /></div>
+      {can('STUDENT_READ') && <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav"><button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button></nav></>}
       <div className="nav-caption">ESPACE FINANCIER</div>
       <nav className="side-nav">
         {tabs.filter(t => t.id === 'overview' ? canReadFinance : t.id === 'charges' ? canReadFinance : t.id === 'payments' ? canReadFinance : canConfigureFees || can('FINANCE_OVERVIEW')).map(item => {
@@ -258,7 +260,7 @@ export default function App() {
     {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Fermer le menu" />}
     <main className="main-area">
       <header className="topbar">
-        <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button><div><div className="breadcrumb">Astra-School <span>/</span> Finances</div><h1>{pageTitle}</h1></div></div>
+        <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Ouvrir le menu"><Menu size={20} /></button><div><div className="breadcrumb">Astra-School <span>/</span> {tab === 'students' ? 'Vie scolaire' : 'Finances'}</div><h1>{pageTitle}</h1></div></div>
         <div className="topbar-actions">
           <label className="year-select"><CalendarDays size={16} /><select value={yearId} onChange={e => setYearId(e.target.value)} aria-label="Année scolaire">{years.map(y => <option key={y.id} value={y.id}>{y.label}{y.status === 'OPEN' ? ' · En cours' : ''}</option>)}</select><ChevronDown size={14} /></label>
           <div className="topbar-avatar">{session.username.slice(0, 1).toUpperCase()}</div>
@@ -270,6 +272,8 @@ export default function App() {
         {notice && <div className="alert alert-success page-alert"><Check size={17} /><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Fermer"><X size={16} /></button></div>}
         {session.mustChangePassword && <div className="alert alert-warning page-alert"><ShieldCheck size={17} /><span>Votre compte doit modifier son mot de passe avant de poursuivre les opérations.</span><button className="btn btn-secondary btn-small" onClick={() => setShowPasswordForm(true)}>Modifier maintenant</button></div>}
         {loading && <div className="loading-line"><LoaderCircle className="spin" size={16} /> Actualisation des données…</div>}
+
+        {tab === 'students' && <StudentsPage token={session.accessToken} permissions={session.permissions} years={years} yearId={yearId} onNotice={setNotice} />}
 
         {tab === 'overview' && <section>
           <div className="welcome-row"><div><div className="eyebrow">SUIVI FINANCIER</div><h2>Bonjour, {session.username}</h2><p>Voici la situation financière de {activeYear?.label ?? 'l’année scolaire sélectionnée'}.</p></div><button className="btn btn-secondary" onClick={() => void loadData()}><RefreshCw size={16} /> Actualiser</button></div>
