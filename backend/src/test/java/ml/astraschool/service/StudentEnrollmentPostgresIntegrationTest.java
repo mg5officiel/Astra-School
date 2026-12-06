@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 
 import javax.sql.DataSource;
 
+import ml.astraschool.dto.pedagogy.AnnualDecisionReviewRequest;
 import ml.astraschool.dto.students.EnrollmentProgressionRequest;
 import ml.astraschool.dto.students.EnrollmentRequest;
 import ml.astraschool.dto.students.EnrollmentTransferRequest;
@@ -35,6 +36,7 @@ class StudentEnrollmentPostgresIntegrationTest {
 
     private static JdbcTemplate jdbc;
     private static StudentEnrollmentService service;
+    private static AnnualDecisionService annualDecisionService;
     private static GuardianService guardianService;
     private static TransactionTemplate transactions;
 
@@ -58,6 +60,7 @@ class StudentEnrollmentPostgresIntegrationTest {
                 .migrate();
         jdbc = new JdbcTemplate(dataSource);
         service = new StudentEnrollmentService(jdbc);
+        annualDecisionService = new AnnualDecisionService(jdbc);
         guardianService = new GuardianService(jdbc);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     }
@@ -363,6 +366,93 @@ class StudentEnrollmentPostgresIntegrationTest {
     }
 
     @Test
+    void rejectsSecondRepeatAtTheSameClassLevelDuringApproval() {
+        UUID actor = createActor();
+        UUID firstYear = createYear("CLOSED");
+        UUID firstClass = createClass(firstYear, "10E", null);
+        UUID student = createStudent();
+        UUID firstEnrollment = createRawEnrollment(
+                student, firstYear, firstClass, "REPEAT-HISTORY-1-" + token(), actor);
+        createApprovedAnnualDecision(firstEnrollment, firstYear, actor, "REPEAT");
+
+        UUID currentYear = createYear("CLOSED");
+        UUID currentClass = createClass(currentYear, "10E", null);
+        UUID currentEnrollment = createRawEnrollment(
+                student, currentYear, currentClass, "REPEAT-HISTORY-2-" + token(), actor);
+        UUID pendingDecision = createPendingAnnualDecision(
+                currentEnrollment, currentYear, actor, "REPEAT");
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> transactions.execute(status -> {
+                    annualDecisionService.review(pendingDecision,
+                            new AnnualDecisionReviewRequest("APPROVED", "Redoublement proposé"), actor);
+                    return null;
+                }));
+
+        assertEquals(409, error.getStatusCode().value());
+        assertEquals("PROPOSED", jdbc.queryForObject(
+                "SELECT workflow_status FROM annual_student_decision WHERE id = ?",
+                String.class, pendingDecision));
+    }
+
+    @Test
+    void rejectsRepeatWhenConfiguredTotalLimitIsAlreadyReached() {
+        UUID actor = createActor();
+        UUID student = createStudent();
+
+        UUID firstYear = createYear("CLOSED");
+        UUID firstClass = createClass(firstYear, "10E", null);
+        UUID firstEnrollment = createRawEnrollment(
+                student, firstYear, firstClass, "REPEAT-TOTAL-1-" + token(), actor);
+        createApprovedAnnualDecision(firstEnrollment, firstYear, actor, "REPEAT");
+
+        UUID secondYear = createYear("CLOSED");
+        UUID secondClass = createClass(secondYear, "11E", null);
+        UUID secondEnrollment = createRawEnrollment(
+                student, secondYear, secondClass, "REPEAT-TOTAL-2-" + token(), actor);
+        createApprovedAnnualDecision(secondEnrollment, secondYear, actor, "REPEAT");
+
+        UUID currentYear = createYear("CLOSED");
+        UUID currentClass = createClass(currentYear, "12E", null);
+        UUID currentEnrollment = createRawEnrollment(
+                student, currentYear, currentClass, "REPEAT-TOTAL-3-" + token(), actor);
+        UUID pendingDecision = createPendingAnnualDecision(
+                currentEnrollment, currentYear, actor, "REPEAT");
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> transactions.execute(status -> {
+                    annualDecisionService.review(pendingDecision,
+                            new AnnualDecisionReviewRequest("APPROVED", "Troisième redoublement"), actor);
+                    return null;
+                }));
+
+        assertEquals(409, error.getStatusCode().value());
+        assertEquals("PROPOSED", jdbc.queryForObject(
+                "SELECT workflow_status FROM annual_student_decision WHERE id = ?",
+                String.class, pendingDecision));
+    }
+
+    @Test
+    void allowsFirstRepeatWhenNoHistoricalRepeatExists() {
+        UUID actor = createActor();
+        UUID year = createYear("CLOSED");
+        UUID classId = createClass(year, "10E", null);
+        UUID enrollment = createRawEnrollment(
+                createStudent(), year, classId, "REPEAT-FIRST-" + token(), actor);
+        UUID decision = createPendingAnnualDecision(enrollment, year, actor, "REPEAT");
+
+        transactions.execute(status -> {
+            annualDecisionService.review(decision,
+                    new AnnualDecisionReviewRequest("APPROVED", "Premier redoublement"), actor);
+            return null;
+        });
+
+        assertEquals("APPROVED", jdbc.queryForObject(
+                "SELECT workflow_status FROM annual_student_decision WHERE id = ?",
+                String.class, decision));
+    }
+
+    @Test
     void concurrentAdmissionsCannotExceedTheLastAvailableSeat() throws Exception {
         UUID year = createYear("OPEN");
         UUID classId = createClass(year, "10E", 1);
@@ -453,6 +543,40 @@ class StudentEnrollmentPostgresIntegrationTest {
                 VALUES (?, ?, ?, 'REGULIER', ?)
                 RETURNING id
                 """, UUID.class, student, year, classId, number);
+    }
+
+    private UUID createPendingAnnualDecision(UUID enrollment, UUID year,
+            UUID actor, String outcome) {
+        UUID period = jdbc.queryForObject("""
+                INSERT INTO school_period(academic_year_id, code, label, period_type,
+                                          sequence_number, start_date, end_date, status)
+                VALUES (?, ?, 'Trimestre de test', 'TRIMESTER', 1,
+                        DATE '2025-10-01', DATE '2025-12-31', 'CLOSED')
+                RETURNING id
+                """, UUID.class, year, "PENDING-T1-" + token());
+
+        jdbc.update("""
+                INSERT INTO report_card(enrollment_id, school_period_id, academic_year_id,
+                                        status, grade_scale, general_average,
+                                        header_snapshot, content_snapshot, published_by)
+                VALUES (?, ?, ?, 'PUBLISHED', 20, 12,
+                        '{}'::jsonb, '{}'::jsonb, ?)
+                """, enrollment, period, year, actor);
+
+        UUID annualReport = jdbc.queryForObject("""
+                INSERT INTO annual_report_card(enrollment_id, academic_year_id, status,
+                        grade_scale, general_average, available_trimesters,
+                        header_snapshot, content_snapshot, published_by)
+                VALUES (?, ?, 'PUBLISHED', 20, 12, 1, '{}'::jsonb, '{}'::jsonb, ?)
+                RETURNING id
+                """, UUID.class, enrollment, year, actor);
+
+        return jdbc.queryForObject("""
+                INSERT INTO annual_student_decision(enrollment_id, annual_report_card_id,
+                        proposed_outcome, workflow_status, council_comment, proposed_by)
+                VALUES (?, ?, ?, 'PROPOSED', 'Proposition du conseil', ?)
+                RETURNING id
+                """, UUID.class, enrollment, annualReport, outcome, actor);
     }
 
     private void createApprovedAnnualDecision(UUID enrollment, UUID year,
