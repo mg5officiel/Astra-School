@@ -21,6 +21,12 @@ public class SchoolPeriodService {
     }
 
     public List<SchoolPeriodSummary> list(UUID academicYearId) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM academic_year WHERE id = ?)",
+                Boolean.class, academicYearId);
+        if (!Boolean.TRUE.equals(exists)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Année scolaire introuvable.");
+        }
         return jdbc.query("""
                 SELECT id, academic_year_id, code, label, period_type, sequence_number,
                        start_date, end_date, status
