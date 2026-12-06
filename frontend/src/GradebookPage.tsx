@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, CircleAlert, ClipboardList, LoaderCircle, Plus, RefreshCw, Send, X } from 'lucide-react';
+import { Check, CircleAlert, ClipboardList, LoaderCircle, Plus, RefreshCw, Send, ShieldCheck, X } from 'lucide-react';
 import { api } from './lib/api';
 
 type Props = { token: string; permissions: string[]; yearId: string; onNotice: (message: string) => void };
@@ -77,19 +77,20 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     if (!policy || !canManagePolicy) return;
     setSaving(true); setError('');
     const form = new FormData(event.currentTarget);
-    const payload = {
+    const payload: GradingPolicy = {
       academicYearId: yearId,
       gradeScale: Number(form.get('gradeScale')),
       roundingScale: Number(form.get('roundingScale')),
-      roundingMode: String(form.get('roundingMode')),
-      missingGradePolicy: String(form.get('missingGradePolicy')),
+      roundingMode: String(form.get('roundingMode')) as GradingPolicy['roundingMode'],
+      missingGradePolicy: String(form.get('missingGradePolicy')) as GradingPolicy['missingGradePolicy'],
       minimumSubjectCount: Number(form.get('minimumSubjectCount')),
       classworkWeight: Number(form.get('classworkWeight')),
       compositionWeight: Number(form.get('compositionWeight')),
+      configured: true,
     };
     try {
       await api('/pedagogy/grading-policy', token, { method: 'PUT', body: JSON.stringify(payload) });
-      setPolicy({ ...payload, configured: true });
+      setPolicy(payload);
       onNotice('Règles de notation enregistrées pour cette année scolaire.');
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement des règles impossible.'); }
