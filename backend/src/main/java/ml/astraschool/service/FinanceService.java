@@ -194,15 +194,19 @@ public class FinanceService {
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> payments(UUID enrollmentId) {
+    public List<Map<String, Object>> payments(UUID enrollmentId, UUID academicYearId) {
         return jdbc.queryForList("""
                 SELECT p.id, p.payment_number, p.enrollment_id, p.amount, p.payment_method,
                        p.paid_at, p.reference, p.notes, p.status,
                        r.id AS receipt_id, r.receipt_number, r.issued_at
                   FROM payment p LEFT JOIN receipt r ON r.payment_id = p.id
                  WHERE (?::uuid IS NULL OR p.enrollment_id = ?)
+                   AND (?::uuid IS NULL OR EXISTS (
+                       SELECT 1 FROM enrollment e
+                        WHERE e.id = p.enrollment_id AND e.academic_year_id = ?
+                   ))
                  ORDER BY p.paid_at DESC, p.created_at DESC
-                """, enrollmentId, enrollmentId);
+                """, enrollmentId, enrollmentId, academicYearId, academicYearId);
     }
 
     @Transactional(readOnly = true)
