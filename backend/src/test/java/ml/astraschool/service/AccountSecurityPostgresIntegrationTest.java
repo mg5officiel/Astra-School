@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import ml.astraschool.dto.admin.AssignRolesRequest;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -48,6 +49,11 @@ class AccountSecurityPostgresIntegrationTest {
         users = new UserAdministrationService(jdbc, new BCryptPasswordEncoder(4));
         loginAttempts = new LoginAttemptService(jdbc, 3, 2);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+    }
+
+    @AfterEach
+    void removeUsersCreatedByEachScenario() {
+        jdbc.update("DELETE FROM app_user");
     }
 
     @Test
