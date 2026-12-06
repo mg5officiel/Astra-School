@@ -127,8 +127,9 @@ public class UserAdministrationService {
     }
 
     private void validateRoles(List<String> roles) {
-        long count = jdbc.queryForObject("SELECT count(*) FROM app_role WHERE code = ANY (?)",
-                Long.class, jdbc.getDataSource() == null ? null : roles.toArray(String[]::new));
+        String placeholders = String.join(",", java.util.Collections.nCopies(roles.size(), "?"));
+        long count = jdbc.queryForObject("SELECT count(*) FROM app_role WHERE code IN (" + placeholders + ")",
+                Long.class, roles.toArray());
         if (count != roles.stream().distinct().count()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Un ou plusieurs rôles sont inconnus ou dupliqués.");
         }
@@ -136,10 +137,13 @@ public class UserAdministrationService {
 
     private void replaceRoles(UUID userId, List<String> roles) {
         jdbc.update("DELETE FROM user_role WHERE user_id = ?", userId);
-        jdbc.update("""
-                INSERT INTO user_role(user_id, role_id)
-                SELECT ?, id FROM app_role WHERE code = ANY (?)
-                """, userId, roles.toArray(String[]::new));
+        String placeholders = String.join(",", java.util.Collections.nCopies(roles.size(), "?"));
+        String sql = "INSERT INTO user_role(user_id, role_id) SELECT ?, id FROM app_role WHERE code IN ("
+                + placeholders + ")";
+        Object[] args = new Object[roles.size() + 1];
+        args[0] = userId;
+        for (int i = 0; i < roles.size(); i++) args[i + 1] = roles.get(i);
+        jdbc.update(sql, args);
     }
 
     private void ensureNotLastAdministrator(UUID userId) {
