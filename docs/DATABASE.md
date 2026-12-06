@@ -109,3 +109,17 @@ Le calcul actuellement livré est volontairement explicite :
 Aucune règle de composition double, moyenne semestrielle/trimestrielle, moyenne annuelle, classement, décision de passage ou mention n'est automatiquement appliquée. Ces règles doivent être paramétrées/confirmées avant leur activation, notamment parce que les textes historiques consultés ne suffisent pas à établir seuls la réglementation actuelle de chaque classe.
 
 `report_card` conserve la moyenne générale, le barème, l'identité du validateur et deux instantanés JSON : l'en-tête de l'établissement et le contenu détaillé du bulletin. La base refuse la publication si la période n'est pas clôturée ou si une note de l'élève dans cette période n'est pas validée. Un bulletin publié ne peut être ni modifié ni supprimé par les opérations SQL ordinaires.
+
+
+## Règles officielles de notation et bulletins annuels (V13)
+
+La migration `V13__official_default_grading_and_annual_bulletins.sql` :
+- ajoute les pondérations configurables de la moyenne de classe et de la composition ;
+- précharge les règles officielles par défaut pour les années existantes et les nouvelles années ;
+- fixe par défaut le poids 1 pour la moyenne de classe et le poids 2 pour la composition ;
+- autorise le Proviseur à configurer ces paramètres ;
+- ajoute `annual_report_card`, qui conserve le bulletin annuel et son instantané ;
+- impose une année clôturée et au moins un bulletin trimestriel publié pour la publication annuelle ;
+- rend les bulletins annuels publiés immuables.
+
+Le calcul annuel utilise uniquement les bulletins trimestriels publiés disponibles : un ou deux trimestres peuvent suffire si l'année a été perturbée. Le diviseur est le nombre réel de bulletins disponibles, jamais trois par défaut. Les trimestres absents ne sont pas assimilés à des zéros.
