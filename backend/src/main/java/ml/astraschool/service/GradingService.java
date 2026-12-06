@@ -28,6 +28,12 @@ public class GradingService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> policy(UUID academicYearId) {
+        Boolean yearExists = jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM academic_year WHERE id = ?)",
+                Boolean.class, academicYearId);
+        if (!Boolean.TRUE.equals(yearExists)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Année scolaire introuvable.");
+        }
         return jdbc.query("""
                 SELECT academic_year_id, grade_scale, rounding_scale, rounding_mode,
                        missing_grade_policy, minimum_subject_count
@@ -147,6 +153,16 @@ public class GradingService {
 
     @Transactional
     public UUID publish(UUID enrollmentId, UUID periodId, UUID actorId) {
+        UUID academicYearId = jdbc.query("""
+                SELECT academic_year_id FROM enrollment WHERE id = ?
+                """, rs -> rs.next() ? rs.getObject(1, UUID.class) : null, enrollmentId);
+        if (academicYearId == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Inscription introuvable.");
+        }
+        jdbc.query("SELECT id FROM academic_year WHERE id = ? FOR UPDATE",
+                rs -> rs.next(), academicYearId);
+        jdbc.query("SELECT id FROM grading_policy WHERE academic_year_id = ? FOR UPDATE",
+                rs -> rs.next(), academicYearId);
         Calculation calculation = calculate(enrollmentId, periodId);
         if (!calculation.publishable()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
