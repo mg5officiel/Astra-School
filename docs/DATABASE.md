@@ -9,7 +9,7 @@ Les migrations sont exécutées automatiquement par Flyway au démarrage du back
 - `V3__users_roles_and_audit.sql` : utilisateurs, rôles, permissions, sessions de renouvellement et journal d'audit.
 - `V4__finance_user_references.sql` : rattachement des encaissements, reçus et annulations aux utilisateurs.
 - `V5__case_insensitive_usernames.sql` : unicité des noms d'utilisateur sans distinction majuscules/minuscules.
-- `V6__business_role_permissions.sql` : permissions complémentaires et attribution initiale aux rôles métier.
+- `V6__business_role_permissions.sql` : permissions complémentaires et attribution initiale aux rôles métier.\n- `V7__pedagogical_foundation.sql` : périodes scolaires, affectations enseignants/classes/matières, coefficients, évaluations et notes.
 
 Le schéma est conçu pour PostgreSQL 16 ou supérieur.
 
@@ -58,3 +58,27 @@ Ne pas utiliser les mots de passe d'exemple en production. Les identifiants déf
 Les classes sont propres à une année scolaire et chaque inscription relie un élève à une classe de la même année. Les paiements et frais sont rattachés à l'inscription, donc à son année. La fiche élève contient les informations d'identité durables ; son parcours annuel est conservé dans `enrollment`. Les futurs modules de notes, présences, emplois du temps, examens, dépenses et paie devront porter une référence explicite à `academic_year` (directement ou via une inscription/affectation elle-même liée à l'année). Ils ne devront jamais réutiliser ou écraser les données de l'année précédente.
 
 **État actuel :** les tables des notes, présences, emplois du temps, examens, dépenses et paie ne sont pas encore créées. Leur rattachement annuel est une exigence d'architecture à appliquer lors de leur implémentation, pas une fonctionnalité déjà livrée.
+
+
+## Fondations du module pédagogique (V7)
+
+La migration V7 crée les structures annuelles suivantes :
+
+- `school_period` : périodes configurables par année (trimestre, semestre ou période personnalisée), sans imposer un découpage national non confirmé.
+- `teacher_assignment` : affectation d'un compte ayant le rôle `ENSEIGNANT` à une classe, une matière et une année.
+- `class_subject_coefficient` : coefficient d'une matière pour une classe et une année précises.
+- `assessment` : interrogation, devoir, composition, examen blanc ou évaluation personnalisée ; le barème et le coefficient sont configurables.
+- `student_grade` : note d'un élève inscrit dans la classe de l'évaluation, avec traçabilité de saisie et de validation.
+
+Les contraintes SQL empêchent notamment :
+- une affectation enseignant/classe incohérente avec l'année scolaire ;
+- l'affectation d'un compte qui ne possède pas le rôle `ENSEIGNANT` ;
+- une évaluation dont l'affectation et la période ne relèvent pas de la même année ;
+- la saisie d'une note pour un élève qui n'est pas inscrit dans la classe concernée ;
+- une note supérieure au barème de l'évaluation ;
+- la saisie lorsque l'évaluation, la période ou l'année scolaire n'est pas ouverte ;
+- la modification directe d'une note déjà validée.
+
+Les barèmes, coefficients, types d'évaluation et périodes restent configurables. Aucun calcul de moyenne générale, pondération trimestrielle ou règle de passage n'est codé en dur à ce stade : ces règles devront être confirmées auprès de l'établissement et des textes applicables avant le développement des bulletins.
+
+**État de réalisation :** le schéma de données pédagogique et les permissions de base sont créés. Les API REST, les écrans de gestion, le calcul des moyennes, la validation complète des notes et les bulletins ne sont pas encore livrés.
