@@ -68,7 +68,15 @@ public class ExamService {
             args.add(schoolClassId);
         }
         if (teacherUserId != null) {
-            sql += " AND ta.teacher_user_id = ? AND es.status IN ('PUBLISHED', 'COMPLETED')";
+            sql += """
+                    AND es.status IN ('PUBLISHED', 'COMPLETED')
+                    AND (ta.teacher_user_id = ? OR EXISTS (
+                        SELECT 1 FROM exam_session_supervisor ess
+                         WHERE ess.exam_session_id = es.id
+                           AND ess.supervisor_user_id = ?
+                    ))
+                    """;
+            args.add(teacherUserId);
             args.add(teacherUserId);
         }
         sql += """
@@ -273,7 +281,18 @@ public class ExamService {
 
     @Transactional
     public void markAttendance(UUID sessionId, UUID enrollmentId,
-                               ExamAttendanceRequest request, UUID actorId) {
+                               ExamAttendanceRequest request, UUID actorId,
+                               boolean supervisorOnly) {
+        if (supervisorOnly) {
+            Boolean assigned = jdbc.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM exam_session_supervisor
+                                   WHERE exam_session_id = ? AND supervisor_user_id = ?)
+                    """, Boolean.class, sessionId, actorId);
+            if (!Boolean.TRUE.equals(assigned)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Vous devez être désigné surveillant de cette épreuve pour faire l'émargement.");
+            }
+        }
         String status = request.status().trim().toUpperCase(java.util.Locale.ROOT);
         if (!ExamRules.isAttendanceStatus(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -349,9 +368,14 @@ public class ExamService {
                     JOIN assessment a ON a.id = es.assessment_id
                     JOIN teacher_assignment ta ON ta.id = a.teacher_assignment_id
                     WHERE es.id = ? AND (? IS NULL OR
-                        (ta.teacher_user_id = ? AND es.status IN ('PUBLISHED', 'COMPLETED')))
+                        (es.status IN ('PUBLISHED', 'COMPLETED') AND
+                         (ta.teacher_user_id = ? OR EXISTS (
+                             SELECT 1 FROM exam_session_supervisor ess
+                              WHERE ess.exam_session_id = es.id
+                                AND ess.supervisor_user_id = ?
+                         ))))
                 )
-                """, Boolean.class, sessionId, teacherUserId, teacherUserId);
+                """, Boolean.class, sessionId, teacherUserId, teacherUserId, teacherUserId);
         if (!Boolean.TRUE.equals(exists)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Épreuve introuvable dans votre périmètre.");
         }
