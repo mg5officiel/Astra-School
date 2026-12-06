@@ -34,6 +34,26 @@ function readSession(): Session | null {
   } catch { return null; }
 }
 
+function initialTabFor(session: Session | null): Tab {
+  if (!session) return 'overview';
+  const roles = session.roles ?? [];
+  const permissions = new Set(session.permissions ?? []);
+  if (roles.includes('SECRETAIRE') && permissions.has('STUDENT_READ') && permissions.has('ENROLLMENT_READ')) return 'students';
+  if (roles.includes('SURVEILLANT_GENERAL') && (permissions.has('ATTENDANCE_READ') || permissions.has('DISCIPLINE_READ'))) return 'schoolLife';
+  if (roles.includes('CENSEUR') && permissions.has('CLASS_MANAGE')) return 'pedagogy';
+  if (roles.includes('ENSEIGNANT') && (permissions.has('GRADE_ENTRY') || permissions.has('GRADE_READ'))) return 'gradebook';
+  if (roles.includes('PROVISEUR') && permissions.has('ANNUAL_RESULT_READ')) return 'council';
+  if (roles.includes('ADMINISTRATEUR') && permissions.has('USER_READ')) return 'admin';
+  if (roles.includes('ECONOME') || roles.includes('PROMOTEUR')) return 'overview';
+  if (permissions.has('STUDENT_READ') && permissions.has('ENROLLMENT_READ')) return 'students';
+  if (permissions.has('CLASS_MANAGE') || permissions.has('TEACHER_ASSIGNMENT_READ')) return 'pedagogy';
+  if (permissions.has('GRADE_ENTRY') || permissions.has('GRADE_READ')) return 'gradebook';
+  if (permissions.has('ATTENDANCE_READ') || permissions.has('DISCIPLINE_READ')) return 'schoolLife';
+  if (permissions.has('SCHEDULE_READ') || permissions.has('EXAM_READ')) return 'scheduling';
+  if (permissions.has('ESTABLISHMENT_READ') || permissions.has('USER_READ')) return 'admin';
+  return 'overview';
+}
+
 function Login({ onLogin }: { onLogin: (session: Session) => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -108,7 +128,7 @@ function StatCard({ label, value, hint, icon: Icon, tone }: {
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(() => readSession());
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(() => initialTabFor(readSession()));
   const [years, setYears] = useState<AcademicYear[]>([]);
   const [yearId, setYearId] = useState('');
   const [charges, setCharges] = useState<Charge[]>([]);
@@ -247,7 +267,7 @@ export default function App() {
   if (!session) return <Login onLogin={setSession} />;
 
   const activeYear = years.find(y => y.id === yearId);
-  const pageTitle = tab === 'students' ? 'Gestion des élèves' : tab === 'pedagogy' ? 'Organisation pédagogique' : tab === 'gradebook' ? 'Périodes, évaluations et notes' : tab === 'schoolLife' ? 'Vie scolaire' : tab === 'scheduling' ? 'Emplois du temps et examens' : tab === 'admin' ? 'Administration du logiciel' : (tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble');
+  const pageTitle = tab === 'students' ? 'Gestion des élèves' : tab === 'pedagogy' ? 'Organisation pédagogique' : tab === 'gradebook' ? 'Périodes, évaluations et notes' : tab === 'council' ? 'Conseils de classe' : tab === 'schoolLife' ? 'Vie scolaire' : tab === 'scheduling' ? 'Emplois du temps et examens' : tab === 'admin' ? 'Administration du logiciel' : (tabs.find(t => t.id === tab)?.label ?? 'Vue d’ensemble');
 
   return <div className="app-layout">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
