@@ -21,7 +21,7 @@ Retourne les niveaux configurés, les séries actives et les matières actives. 
 
 Permissions : `CLASS_MANAGE`, `ENROLLMENT_READ` ou `TEACHER_ASSIGNMENT_READ`.
 
-Les classes sont triées par niveau, série puis nom. La réponse indique la capacité et le nombre d'inscriptions actives.
+Les classes sont triées par niveau, série puis nom. La réponse indique la capacité et le nombre d'inscriptions actives. Un enseignant ne reçoit que les classes pour lesquelles il possède une affectation active ; les responsables pédagogiques disposent du périmètre autorisé par leurs permissions.
 
 ### Créer une classe
 
