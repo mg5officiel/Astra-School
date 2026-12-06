@@ -93,3 +93,45 @@ Permission : `TEACHER_ASSIGNMENT_MANAGE`. La désactivation est tracée et ne su
 
 
 Les enseignants qui consultent cette route ne voient que leurs propres affectations. Le Censeur, le Proviseur et l'Administrateur disposent du périmètre de consultation correspondant à leurs permissions.
+
+
+## Coefficients des matières
+
+### Consulter les coefficients
+
+`GET /api/pedagogy/subject-coefficients?academicYearId={uuid}`
+
+Paramètres facultatifs : `schoolClassId`, `subjectId`. Permission : `SUBJECT_COEFFICIENT_READ`.
+
+Un enseignant ne reçoit que les coefficients des couples classe/matière pour lesquels il possède une affectation active. La Secrétaire, le Censeur et l'Administrateur voient le périmètre autorisé par leurs permissions.
+
+### Créer un coefficient
+
+`POST /api/pedagogy/subject-coefficients`
+
+Permission : `SUBJECT_COEFFICIENT_MANAGE` (Censeur et Administrateur).
+
+```json
+{
+  "academicYearId": "00000000-0000-0000-0000-000000000000",
+  "schoolClassId": "00000000-0000-0000-0000-000000000000",
+  "subjectId": "00000000-0000-0000-0000-000000000000",
+  "coefficient": 3
+}
+```
+
+Un seul coefficient est autorisé par matière, classe et année scolaire. Le coefficient doit être strictement positif.
+
+### Modifier un coefficient
+
+`PATCH /api/pedagogy/subject-coefficients/{id}`
+
+Corps : `{ "coefficient": 4 }`. Permission : `SUBJECT_COEFFICIENT_MANAGE`.
+
+### Désactiver un coefficient
+
+`POST /api/pedagogy/subject-coefficients/{id}/deactivate`
+
+Permission : `SUBJECT_COEFFICIENT_MANAGE`.
+
+**Protection de l'historique :** dès qu'une note a été enregistrée dans une évaluation de la matière concernée, le coefficient ne peut plus être modifié ni désactivé. Les coefficients d'une année clôturée sont également immuables. Les changements autorisés sont inscrits dans le journal d'audit.
