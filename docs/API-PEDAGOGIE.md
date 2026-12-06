@@ -499,3 +499,8 @@ Permission : `REPORT_CARD_READ` et rôle non enseignant. La moyenne annuelle est
 ### Publier un bulletin
 
 Les routes `POST /api/pedagogy/report-cards/publish` et `POST /api/pedagogy/report-cards/annual/publish` exigent `REPORT_CARD_PUBLISH`. Le serveur vérifie les clôtures, la validation des notes et les règles métier. Un bulletin publié est un instantané immuable. Cette API ne constitue pas le module de mise en page ou d'impression des documents scolaires, qui reste distinct.
+
+
+### Contrôles préalables affichés dans les aperçus
+
+Les prévisualisations indiquent également si un bulletin a déjà été publié pour l'inscription et la période, et si la fiche de l'établissement existe. Pour le trimestre, elles signalent la période non clôturée, l'absence de matière avec moyenne complète exploitable, les notes non validées, les matières incomplètes lorsque la politique l'exige et le minimum de matières non atteint. Pour l'année, elles signalent l'année non clôturée, l'absence de bulletin trimestriel, une publication annuelle déjà existante et l'absence de fiche établissement. Un aperçu sans matière exploitable reste consultable avec une moyenne générale vide et un blocage explicite ; il ne provoque plus une erreur HTTP.
