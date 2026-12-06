@@ -3,6 +3,9 @@ ALTER TABLE grading_policy
     ADD COLUMN classwork_weight NUMERIC(6,2) NOT NULL DEFAULT 1 CHECK (classwork_weight > 0),
     ADD COLUMN composition_weight NUMERIC(6,2) NOT NULL DEFAULT 2 CHECK (composition_weight > 0);
 
+ALTER TABLE grading_policy ALTER COLUMN missing_grade_policy SET DEFAULT 'BLOCK_PUBLICATION';
+UPDATE grading_policy SET missing_grade_policy = 'BLOCK_PUBLICATION';
+
 -- Le paramétrage initial reprend l'article 6 de l'arrêté n°94-9439/MESSRS-CAB
 -- publié au Journal officiel du Mali : moyenne de classe au poids 1,
 -- composition au poids 2. Chaque année reçoit ces valeurs par défaut.
