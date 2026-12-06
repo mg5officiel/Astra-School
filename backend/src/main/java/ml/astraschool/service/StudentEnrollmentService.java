@@ -8,6 +8,8 @@ import ml.astraschool.dto.students.EnrollmentSummary;
 import ml.astraschool.dto.students.EnrollmentTransferRequest;
 import ml.astraschool.dto.students.StudentRequest;
 import ml.astraschool.dto.students.StudentSummary;
+import ml.astraschool.dto.students.StudentDepartureRequest;
+import ml.astraschool.dto.students.StudentDepartureSummary;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -291,6 +293,122 @@ public class StudentEnrollmentService {
         audit(actorId, "ENROLLMENT_CANCELLED", "ENROLLMENT", enrollmentId, "{}");
     }
 
+    @Transactional
+    public void recordDeparture(UUID studentId, StudentDepartureRequest request, UUID actorId) {
+        StudentState student = jdbc.query("""
+                SELECT id, status FROM student WHERE id = ? FOR UPDATE
+                """, rs -> rs.next() ? new StudentState(
+                rs.getObject("id", UUID.class), rs.getString("status")) : null, studentId);
+        if (student == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Élève introuvable.");
+        if (!"ACTIVE".equals(student.status())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le dossier de cet élève a déjà fait l'objet d'un départ ou d'un archivage.");
+        }
+
+        DepartureEnrollment current = jdbc.query("""
+                SELECT e.id, e.status, ay.status AS year_status
+                  FROM enrollment e
+                  JOIN academic_year ay ON ay.id = e.academic_year_id
+                 WHERE e.student_id = ? AND e.status = 'ACTIVE'
+                 ORDER BY ay.start_date DESC
+                 LIMIT 1
+                 FOR UPDATE OF e
+                """, rs -> rs.next() ? new DepartureEnrollment(
+                rs.getObject("id", UUID.class), rs.getString("status"),
+                rs.getString("year_status")) : null, studentId);
+        if (current == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Aucune inscription active à clôturer. Utilisez l'archivage si le dossier est inactif.");
+        }
+        if (!"OPEN".equals(current.yearStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le départ doit être enregistré pendant une année scolaire ouverte.");
+        }
+
+        String eventType = request.type().name();
+        if (request.type() == StudentDepartureRequest.DepartureType.EXTERNAL_TRANSFER
+                && (request.destinationSchool() == null || request.destinationSchool().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "L'établissement de destination est obligatoire pour un transfert externe.");
+        }
+        String enrollmentStatus = request.type()
+                == StudentDepartureRequest.DepartureType.EXTERNAL_TRANSFER ? "TRANSFERRED" : "WITHDRAWN";
+        String studentStatus = enrollmentStatus;
+        jdbc.update("""
+                INSERT INTO student_lifecycle_event
+                    (student_id, enrollment_id, event_type, reason, destination_school,
+                     effective_date, recorded_by)
+                VALUES (?, ?, ?, ?, ?, COALESCE(?, CURRENT_DATE), ?)
+                """, studentId, current.id(), eventType, request.reason().trim(),
+                request.destinationSchool() == null || request.destinationSchool().isBlank()
+                        ? null : request.destinationSchool().trim(),
+                request.effectiveDate(), actorId);
+        jdbc.update("UPDATE enrollment SET status = ?, updated_at = now() WHERE id = ?",
+                enrollmentStatus, current.id());
+        jdbc.update("UPDATE student SET status = ?, updated_at = now() WHERE id = ?",
+                studentStatus, studentId);
+        audit(actorId, eventType, "STUDENT", studentId,
+                "{\"enrollmentId\":\"" + current.id() + "\"}");
+    }
+
+    @Transactional
+    public void archiveStudent(UUID studentId, String reason, UUID actorId) {
+        StudentState student = jdbc.query("""
+                SELECT id, status FROM student WHERE id = ? FOR UPDATE
+                """, rs -> rs.next() ? new StudentState(
+                rs.getObject("id", UUID.class), rs.getString("status")) : null, studentId);
+        if (student == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Élève introuvable.");
+        if (!"ACTIVE".equals(student.status())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Seul un dossier encore actif peut être archivé par cette procédure.");
+        }
+        Boolean hasActiveEnrollment = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM enrollment WHERE student_id = ? AND status = 'ACTIVE')
+                """, Boolean.class, studentId);
+        if (Boolean.TRUE.equals(hasActiveEnrollment)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Impossible d'archiver un élève ayant une inscription active.");
+        }
+        jdbc.update("""
+                INSERT INTO student_lifecycle_event
+                    (student_id, event_type, reason, effective_date, recorded_by)
+                VALUES (?, 'ARCHIVAL', ?, CURRENT_DATE, ?)
+                """, studentId, reason.trim(), actorId);
+        jdbc.update("UPDATE student SET status = 'ARCHIVED', updated_at = now() WHERE id = ?",
+                studentId);
+        audit(actorId, "STUDENT_ARCHIVED", "STUDENT", studentId, "{}");
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentDepartureSummary> lifecycleEvents(UUID studentId) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM student WHERE id = ?)", Boolean.class, studentId);
+        if (!Boolean.TRUE.equals(exists)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Élève introuvable.");
+        }
+        return jdbc.query("""
+                SELECT ev.id, ev.student_id, st.student_number,
+                       st.first_name || ' ' || st.last_name AS student_name,
+                       ev.enrollment_id, ay.label AS academic_year, ev.event_type,
+                       ev.reason, ev.destination_school, ev.effective_date,
+                       u.username AS recorded_by, ev.recorded_at
+                  FROM student_lifecycle_event ev
+                  JOIN student st ON st.id = ev.student_id
+                  LEFT JOIN enrollment e ON e.id = ev.enrollment_id
+                  LEFT JOIN academic_year ay ON ay.id = e.academic_year_id
+                  JOIN app_user u ON u.id = ev.recorded_by
+                 WHERE ev.student_id = ?
+                 ORDER BY ev.effective_date DESC, ev.recorded_at DESC
+                """, (rs, row) -> new StudentDepartureSummary(
+                rs.getObject("id", UUID.class), rs.getObject("student_id", UUID.class),
+                rs.getString("student_number"), rs.getString("student_name"),
+                rs.getObject("enrollment_id", UUID.class), rs.getString("academic_year"),
+                rs.getString("event_type"), rs.getString("reason"),
+                rs.getString("destination_school"), rs.getObject("effective_date", LocalDate.class),
+                rs.getString("recorded_by"), rs.getObject("recorded_at", java.time.OffsetDateTime.class)),
+                studentId);
+    }
+
     private String nextStudentNumber() {
         return jdbc.queryForObject("""
                 SELECT 'AS-' || to_char(CURRENT_DATE, 'YYYY') || '-' ||
@@ -306,4 +424,6 @@ public class StudentEnrollmentService {
     }
 
     private record EnrollmentState(UUID yearId, UUID classId, String status, String yearStatus) {}
+    private record StudentState(UUID id, String status) {}
+    private record DepartureEnrollment(UUID id, String status, String yearStatus) {}
 }
