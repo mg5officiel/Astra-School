@@ -16,7 +16,7 @@ type Section = 'classes' | 'subjects' | 'assignments' | 'coefficients';
 export default function PedagogyPage({ token, permissions, yearId, onNotice }: Props) {
   const can = (p: string) => permissions.includes(p);
   const viewClasses = can('CLASS_MANAGE') || can('ENROLLMENT_READ') || can('TEACHER_ASSIGNMENT_READ');
-  const viewSubjects = can('SUBJECT_CATALOG_READ') || can('SUBJECT_CATALOG_MANAGE') || can('TEACHER_ASSIGNMENT_READ') || can('SUBJECT_COEFFICIENT_READ');
+  const viewSubjects = can('SUBJECT_CATALOG_READ') || can('SUBJECT_CATALOG_MANAGE');
   const viewAssignments = can('TEACHER_ASSIGNMENT_READ');
   const viewCoefficients = can('SUBJECT_COEFFICIENT_READ');
   const [section, setSection] = useState<Section>(can('CLASS_MANAGE') || can('ENROLLMENT_READ') ? 'classes' : viewSubjects ? 'subjects' : viewAssignments ? 'assignments' : 'coefficients');
@@ -40,7 +40,7 @@ export default function PedagogyPage({ token, permissions, yearId, onNotice }: P
     const tasks: Promise<unknown>[] = [];
     if (viewClasses) tasks.push(api<ClassRow[]>('/pedagogy/classes?academicYearId=' + yearId, token).then(setClasses));
     if (viewSubjects) tasks.push(api<Subject[]>('/pedagogy/subjects', token).then(setSubjects));
-    if (can('CLASS_MANAGE') || can('TEACHER_ASSIGNMENT_READ') || can('SUBJECT_CATALOG_READ')) {
+    if (can('CLASS_MANAGE') || can('SUBJECT_CATALOG_READ')) {
       tasks.push(api<References>('/pedagogy/references', token).then(refs => {
         setLevels(refs.classLevels); setSeries(refs.series);
         if (!viewSubjects) setSubjects(refs.subjects);
