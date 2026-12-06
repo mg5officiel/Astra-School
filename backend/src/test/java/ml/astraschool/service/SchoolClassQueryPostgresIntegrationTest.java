@@ -15,10 +15,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.flywaydb.core.Flyway;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -27,7 +25,6 @@ class SchoolClassQueryPostgresIntegrationTest {
 
     private static JdbcTemplate jdbc;
     private static SchoolClassQueryService service;
-    private static TransactionTemplate transactions;
 
     @BeforeAll
     static void migrateIsolatedPostgresSchema() {
@@ -51,7 +48,6 @@ class SchoolClassQueryPostgresIntegrationTest {
 
         jdbc = new JdbcTemplate(dataSource);
         service = new SchoolClassQueryService(jdbc);
-        transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     }
 
     @AfterEach
@@ -99,7 +95,7 @@ class SchoolClassQueryPostgresIntegrationTest {
         assertNull(first.seriesCode());
         assertNull(first.seriesLabel());
         assertNull(first.capacity());
-        assertEquals("IT-" + seriesCodeSuffix(series), second.seriesCode());
+        assertEquals(seriesCodeSuffix(series), second.seriesCode());
         assertEquals("Terminale Sciences", second.seriesLabel());
         assertEquals(35, second.capacity());
     }
@@ -108,14 +104,13 @@ class SchoolClassQueryPostgresIntegrationTest {
     void countsOnlyActiveEnrollmentsInEachClass() {
         UUID year = createYear("OPEN");
         UUID classId = createClass(year, "10E", null, 30, true);
-        UUID actor = createActor();
         UUID activeStudent = createStudent();
         UUID completedStudent = createStudent();
         UUID cancelledStudent = createStudent();
 
-        createEnrollment(activeStudent, year, classId, actor, "ACTIVE");
-        createEnrollment(completedStudent, year, classId, actor, "COMPLETED");
-        createEnrollment(cancelledStudent, year, classId, actor, "CANCELLED");
+        createEnrollment(activeStudent, year, classId, "ACTIVE");
+        createEnrollment(completedStudent, year, classId, "COMPLETED");
+        createEnrollment(cancelledStudent, year, classId, "CANCELLED");
 
         SchoolClassOption option = service.list(year).stream()
                 .filter(item -> item.id().equals(classId))
@@ -135,6 +130,23 @@ class SchoolClassQueryPostgresIntegrationTest {
         RequestParam parameter = method.getParameters()[0].getAnnotation(RequestParam.class);
         assertNotNull(parameter);
         assertTrue(parameter.required(), "L'année scolaire doit obligatoirement être précisée.");
+    }
+
+
+    @Test
+    void enrollmentReadPermissionIsAssignedToOperationalSchoolRoles() {
+        List<String> roles = jdbc.queryForList("""
+                SELECT r.code
+                  FROM app_role r
+                  JOIN role_permission rp ON rp.role_id = r.id
+                  JOIN app_permission p ON p.id = rp.permission_id
+                 WHERE p.code = 'ENROLLMENT_READ'
+                 ORDER BY r.code
+                """, String.class);
+
+        assertTrue(roles.containsAll(List.of(
+                "ADMINISTRATEUR", "PROMOTEUR", "PROVISEUR", "CENSEUR",
+                "SURVEILLANT_GENERAL", "ECONOME", "SECRETAIRE", "ENSEIGNANT")));
     }
 
     @Test
@@ -170,17 +182,7 @@ class SchoolClassQueryPostgresIntegrationTest {
                 """, UUID.class, "AS-Q-" + token());
     }
 
-    private UUID createActor() {
-        return jdbc.queryForObject("""
-                INSERT INTO app_user(username, password_hash, first_name, last_name,
-                                     must_change_password)
-                VALUES (?, 'not-used', 'Test', 'Actor', FALSE)
-                RETURNING id
-                """, UUID.class, "query-actor-" + token());
-    }
-
-    private void createEnrollment(UUID student, UUID year, UUID classId,
-            UUID actor, String status) {
+    private void createEnrollment(UUID student, UUID year, UUID classId, String status) {
         jdbc.update("""
                 INSERT INTO enrollment(student_id, academic_year_id, school_class_id,
                                        student_status, enrollment_number, status)
