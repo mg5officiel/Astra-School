@@ -49,6 +49,27 @@ public class GradingController {
         return grading.getPublished(id);
     }
 
+    @GetMapping("/report-cards/annual/preview")
+    @PreAuthorize("hasAuthority('REPORT_CARD_READ') and !hasRole('ENSEIGNANT')")
+    public Map<String, Object> annualPreview(@RequestParam UUID enrollmentId) {
+        return grading.annualPreview(enrollmentId);
+    }
+
+    @PostMapping("/report-cards/annual/publish")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('REPORT_CARD_PUBLISH')")
+    public Map<String, UUID> publishAnnual(
+            @RequestParam UUID enrollmentId,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        return Map.of("id", grading.publishAnnual(enrollmentId, actor.getId()));
+    }
+
+    @GetMapping("/report-cards/annual/{id}")
+    @PreAuthorize("hasAuthority('REPORT_CARD_READ') and !hasRole('ENSEIGNANT')")
+    public Map<String, Object> annualPublished(@PathVariable UUID id) {
+        return grading.getAnnualPublished(id);
+    }
+
     @PostMapping("/report-cards/publish")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('REPORT_CARD_PUBLISH')")
