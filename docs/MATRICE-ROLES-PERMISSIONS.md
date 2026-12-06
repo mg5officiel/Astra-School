@@ -97,3 +97,15 @@ La publication du bulletin annuel est une action de direction : le Proviseur, le
 - Les classements ne comprennent que les élèves disposant d'un bulletin annuel publié. Les égalités partagent le même rang.
 - Une proposition d'exclusion ne peut pas être approuvée par l'établissement ; elle peut uniquement être transmise à l'autorité compétente.
 - Les seuils d'appréciation sont configurables par le Proviseur et constituent des paramètres internes, non des seuils réglementaires nationaux.
+
+
+## Vie scolaire — présences et discipline (V15)
+
+- **Surveillant général** : `ATTENDANCE_READ`, `ATTENDANCE_MANAGE`, `DISCIPLINE_READ` et `DISCIPLINE_MANAGE` pour tenir les registres, corriger une présence et consigner les incidents.
+- **Enseignant** : `ATTENDANCE_READ` uniquement ; l'API limite sa consultation aux classes où il possède une affectation active. Il ne modifie pas les registres.
+- **Censeur** : `ATTENDANCE_READ` et `DISCIPLINE_READ` pour le suivi et la consultation.
+- **Proviseur** : `ATTENDANCE_READ`, `DISCIPLINE_READ` et `DISCIPLINE_REVIEW` pour superviser et examiner/annuler un incident.
+- **Administrateur** : toutes les permissions.
+- **Secrétaire, Économe et Promoteur** : pas d'accès nominatif aux données de présence et de discipline par défaut.
+
+Les incidents examinés ou annulés sont verrouillés ; aucune suppression physique n'est autorisée. Une exclusion temporaire est consignée avec ses dates. L'application ne prononce pas d'exclusion définitive et n'automatise pas les sanctions à partir du nombre d'absences.
