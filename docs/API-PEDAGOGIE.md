@@ -234,3 +234,57 @@ Rejeter :
 ```
 
 Un motif est obligatoire en cas de rejet. L'identité du réviseur et la date de décision sont conservées. Seules les notes soumises peuvent être examinées. La validation verrouille la note ; le rejet permet une correction et une nouvelle soumission.
+
+
+## Règles de calcul des moyennes
+
+### Consulter le paramétrage
+
+`GET /api/pedagogy/grading-policy?academicYearId={uuid}`
+
+Permission : `GRADING_POLICY_READ`.
+
+Si aucune règle n'a encore été enregistrée, l'API renvoie des valeurs indicatives avec `configured: false`. La publication reste bloquée jusqu'à l'enregistrement explicite des paramètres.
+
+### Configurer les règles
+
+`PUT /api/pedagogy/grading-policy`
+
+Permission : `GRADING_POLICY_MANAGE` (Censeur et Administrateur).
+
+```json
+{
+  "academicYearId": "00000000-0000-0000-0000-000000000000",
+  "gradeScale": 20,
+  "roundingScale": 2,
+  "roundingMode": "HALF_UP",
+  "missingGradePolicy": "EXCLUDE",
+  "minimumSubjectCount": 1
+}
+```
+
+- `gradeScale` : barème de référence des moyennes (20 par défaut indicatif).
+- `roundingScale` : nombre de décimales conservées (0 à 4).
+- `roundingMode` : `HALF_UP`, `HALF_EVEN` ou `DOWN`.
+- `missingGradePolicy` : `EXCLUDE` exclut une matière sans note validée ; `BLOCK_PUBLICATION` interdit la publication si une matière configurée n'a aucune note validée.
+- `minimumSubjectCount` : nombre minimal de matières calculables.
+
+Les notes validées sont ramenées au barème de référence puis moyennées par matière en utilisant le coefficient de chaque évaluation. La moyenne générale est ensuite pondérée par le coefficient de la matière. Les notes non validées bloquent toujours la publication. Les paramètres sont modifiables tant qu'aucun bulletin n'a été publié et que l'année n'est pas clôturée.
+
+### Prévisualiser un bulletin
+
+`GET /api/pedagogy/report-cards/preview?enrollmentId={uuid}&schoolPeriodId={uuid}`
+
+Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
+
+La prévisualisation retourne l'identité de l'élève, la classe, la période, les moyennes par matière, les coefficients, la moyenne générale, le nombre de notes en attente et les éventuels blocages de publication. Elle ne crée aucun document définitif.
+
+### Publier un bulletin
+
+`POST /api/pedagogy/report-cards/publish?enrollmentId={uuid}&schoolPeriodId={uuid}`
+
+Permission : `REPORT_CARD_PUBLISH` (Censeur, Proviseur et Administrateur selon la matrice des rôles).
+
+Conditions : période clôturée, règles de calcul explicitement configurées, nombre minimal de matières atteint et aucune note en attente de validation. Un seul bulletin est autorisé par inscription et période.
+
+La publication enregistre une copie JSON immuable du contenu et de l'en-tête de l'établissement (nom, logo, adresse, contacts, Académie, CAP et informations complémentaires). Une modification ultérieure de la fiche établissement ne réécrit donc pas les bulletins publiés. Une correction ultérieure devra passer par une procédure explicite de révocation/rectification, pas par une modification silencieuse.
