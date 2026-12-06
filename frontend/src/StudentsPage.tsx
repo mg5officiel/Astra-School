@@ -60,7 +60,7 @@ export default function StudentManagement({ token, permissions, years, yearId, o
   async function openDetail(student:Student) {
     setSelected(student); setModal(null); setDetailLoading(true); setError('');
     try {
-      const [g,h,l]=await Promise.all([
+      const [g,h,l,rh]=await Promise.all([
         api<Guardian[]>(`/students/${student.id}/guardians`,token),
         api<History>(`/students/${student.id}/academic-history`,token),
         api<Lifecycle[]>(`/students/${student.id}/lifecycle-events`,token),
