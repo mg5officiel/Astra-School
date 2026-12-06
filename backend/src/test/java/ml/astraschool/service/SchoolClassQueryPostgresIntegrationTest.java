@@ -134,7 +134,7 @@ class SchoolClassQueryPostgresIntegrationTest {
 
 
     @Test
-    void enrollmentReadPermissionIsAssignedToOperationalSchoolRoles() {
+    void enrollmentReadPermissionIsAssignedToOperationalRolesButNotTeachers() {
         List<String> roles = jdbc.queryForList("""
                 SELECT r.code
                   FROM app_role r
@@ -146,7 +146,8 @@ class SchoolClassQueryPostgresIntegrationTest {
 
         assertTrue(roles.containsAll(List.of(
                 "ADMINISTRATEUR", "PROMOTEUR", "PROVISEUR", "CENSEUR",
-                "SURVEILLANT_GENERAL", "ECONOME", "SECRETAIRE", "ENSEIGNANT")));
+                "SURVEILLANT_GENERAL", "ECONOME", "SECRETAIRE")));
+        assertFalse(roles.contains("ENSEIGNANT"));
     }
 
 
