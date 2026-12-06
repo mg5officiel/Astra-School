@@ -109,6 +109,20 @@ public class ExamService {
     }
 
     @Transactional(readOnly = true)
+    public List<UUID> supervisorIds(UUID sessionId) {
+        String status = sessionStatus(sessionId);
+        if (status == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Épreuve introuvable.");
+        }
+        return jdbc.query("""
+                SELECT supervisor_user_id
+                  FROM exam_session_supervisor
+                 WHERE exam_session_id = ?
+                 ORDER BY supervisor_user_id
+                """, (rs, row) -> rs.getObject(1, UUID.class), sessionId);
+    }
+
+    @Transactional(readOnly = true)
     public List<ExamCandidateSummary> candidates(UUID sessionId, UUID teacherUserId) {
         ensureSessionScope(sessionId, teacherUserId);
         return jdbc.query("""
