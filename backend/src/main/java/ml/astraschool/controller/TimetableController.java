@@ -104,6 +104,7 @@ public class TimetableController {
                 && actor.getAuthorities().stream().noneMatch(a ->
                 a.getAuthority().equals("ROLE_ADMINISTRATEUR")
                         || a.getAuthority().equals("ROLE_PROVISEUR")
-                        || a.getAuthority().equals("ROLE_CENSEUR"));
+                        || a.getAuthority().equals("ROLE_CENSEUR")
+                        || a.getAuthority().equals("ROLE_SURVEILLANT_GENERAL"));
     }
 }
