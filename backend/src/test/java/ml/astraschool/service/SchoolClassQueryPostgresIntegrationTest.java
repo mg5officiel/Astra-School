@@ -58,7 +58,7 @@ class SchoolClassQueryPostgresIntegrationTest {
     @Test
     void returnsOnlyActiveClassesForRequestedAcademicYearInPedagogicalOrder() {
         UUID year = createYear("OPEN");
-        UUID otherYear = createYear("OPEN");
+        UUID otherYear = createYear("PLANNED");
         UUID tenth = createClass(year, "10E", null, null, true);
         UUID eleventh = createClass(year, "11E", null, null, true);
         createClass(year, "12E", null, null, false);
