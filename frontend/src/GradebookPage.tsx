@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { CalendarDays, Check, CircleAlert, ClipboardList, LoaderCircle, Plus, RefreshCw, Send, X } from 'lucide-react';
+import { api } from './lib/api';
+
+type Props = { token: string; permissions: string[]; yearId: string; onNotice: (message: string) => void };
+type Period = { id: string; academicYearId: string; code: string; label: string; periodType: string; sequenceNumber: number; startDate: string; endDate: string; status: string };
+type Assignment = { id: string; schoolClassId: string; className: string; subjectId: string; subjectName: string; teacherUserId: string; teacherName: string; active: boolean };
+type Assessment = { id: string; teacherAssignmentId: string; schoolClassId: string; className: string; subjectName: string; teacherName?: string; schoolPeriodId: string; periodLabel: string; title: string; assessmentType: string; assessmentDate: string; maxScore: number; coefficient: number; status: string };
+type Grade = { enrollmentId: string; studentNumber: string; firstName: string; lastName: string; gradeId: string | null; score: number | null; status: string | null; comment: string | null; enteredAt: string | null; reviewedAt: string | null };
+type Section = 'periods' | 'assessments' | 'grades';
+
+export default function GradebookPage({ token, permissions, yearId, onNotice }: Props) {
+  const can = (p: string) => permissions.includes(p);
+  const canManagePeriods = can('ACADEMIC_PERIOD_MANAGE');
+  const canReadPeriods = can('ACADEMIC_PERIOD_READ');
+  const canReadAssessments = can('ASSESSMENT_READ');
+  const canManageAssessments = can('ASSESSMENT_MANAGE');
+  const canReadGrades = can('GRADE_READ');
+  const canEnterGrades = can('GRADE_ENTRY');
+  const canReviewGrades = can('GRADE_REVIEW');
+  const [section, setSection] = useState<Section>(canReadPeriods ? 'periods' : 'assessments');
+  const [periods, setPeriods] = useState<Period[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assessments, setAssessments] = useState<Assessment[]>([]);
+  const [selectedAssessmentId, setSelectedAssessmentId] = useState('');
+  const [grades, setGrades] = useState<Grade[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [periodForm, setPeriodForm] = useState(false);
+  const [assessmentForm, setAssessmentForm] = useState(false);
+
+  const selectedAssessment = assessments.find(x => x.id === selectedAssessmentId) ?? null;
+
+  const load = useCallback(async () => {
+    if (!yearId) return;
+    setLoading(true); setError('');
+    const jobs: Promise<unknown>[] = [];
+    if (canReadPeriods) jobs.push(api<Period[]>('/pedagogy/periods?academicYearId=' + yearId, token).then(setPeriods));
+    if (can('TEACHER_ASSIGNMENT_READ')) jobs.push(api<Assignment[]>('/pedagogy/teacher-assignments?academicYearId=' + yearId, token).then(setAssignments));
+    if (canReadAssessments) jobs.push(api<Assessment[]>('/pedagogy/assessments?academicYearId=' + yearId, token).then(rows => {
+      setAssessments(rows);
+      setSelectedAssessmentId(current => rows.some(x => x.id === current) ? current : rows[0]?.id ?? '');
+    }));
+    try { await Promise.all(jobs); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Impossible de charger le cahier de notes.'); }
+    finally { setLoading(false); }
+  }, [token, yearId, canReadPeriods, canReadAssessments, permissions]);
+
+  const loadGrades = useCallback(async () => {
+    if (!selectedAssessmentId || !canReadGrades) { setGrades([]); return; }
+    try {
+      const rows = await api<Grade[]>('/pedagogy/assessments/' + selectedAssessmentId + '/grades', token);
+      setGrades(rows);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Impossible de charger les notes.'); }
+  }, [selectedAssessmentId, token, canReadGrades]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (section === 'grades') void loadGrades(); }, [section, loadGrades]);
+
+  const sections = useMemo(() => [
+    ...(canReadPeriods ? [{ id: 'periods' as Section, label: 'Périodes scolaires' }] : []),
+    ...(canReadAssessments ? [{ id: 'assessments' as Section, label: 'Évaluations' }] : []),
+    ...(canReadGrades ? [{ id: 'grades' as Section, label: 'Saisie et contrôle des notes' }] : []),
+  ], [canReadPeriods, canReadAssessments, canReadGrades]);
+
+  useEffect(() => { if (!sections.some(x => x.id === section) && sections[0]) setSection(sections[0].id); }, [sections, section]);
+
+  async function createPeriod(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setError('');
+    const form = new FormData(event.currentTarget);
+    try {
+      await api('/pedagogy/periods', token, { method: 'POST', body: JSON.stringify({
+        academicYearId: yearId, code: form.get('code'), label: form.get('label'),
+        periodType: 'TRIMESTER', sequenceNumber: Number(form.get('sequenceNumber')),
+        startDate: form.get('startDate'), endDate: form.get('endDate'),
+      }) });
+      setPeriodForm(false); onNotice('Trimestre créé.'); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Création du trimestre impossible.'); }
+    finally { setSaving(false); }
+  }
+
+  async function createAssessment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setError('');
+    const form = new FormData(event.currentTarget);
+    try {
+      await api('/pedagogy/assessments', token, { method: 'POST', body: JSON.stringify({
+        teacherAssignmentId: form.get('teacherAssignmentId'), schoolPeriodId: form.get('schoolPeriodId'),
+        title: form.get('title'), assessmentType: form.get('assessmentType'),
+        assessmentDate: form.get('assessmentDate'), maxScore: Number(form.get('maxScore')),
+        coefficient: Number(form.get('coefficient')),
+      }) });
+      setAssessmentForm(false); onNotice('Évaluation créée en brouillon.'); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Création de l’évaluation impossible.'); }
+    finally { setSaving(false); }
+  }
+
+  async function changePeriod(period: Period, status: 'OPEN' | 'CLOSED') {
+    setError('');
+    try {
+      await api('/pedagogy/periods/' + period.id + '/status', token, { method: 'PATCH', body: JSON.stringify({ status }) });
+      onNotice(status === 'OPEN' ? 'Trimestre ouvert.' : 'Trimestre clôturé.'); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Changement de statut impossible.'); }
+  }
+
+  async function changeAssessment(assessment: Assessment, status: 'OPEN' | 'CLOSED') {
+    setError('');
+    try {
+      await api('/pedagogy/assessments/' + assessment.id + '/status', token, { method: 'PATCH', body: JSON.stringify({ status }) });
+      onNotice(status === 'OPEN' ? 'Évaluation ouverte.' : 'Évaluation clôturée.'); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Changement de statut impossible.'); }
+  }
+
+  async function submitGrades() {
+    if (!selectedAssessment) return;
+    setSaving(true); setError('');
+    try {
+      const result = await api<{ submittedCount: number }>('/pedagogy/assessments/' + selectedAssessment.id + '/grades/submit', token, { method: 'POST' });
+      onNotice(result.submittedCount + ' note(s) soumise(s) au Censeur.'); await loadGrades();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Soumission impossible.'); }
+    finally { setSaving(false); }
+  }
+
+  async function saveGrade(enrollmentId: string, score: number, comment: string) {
+    if (!selectedAssessment) return;
+    setSaving(true); setError('');
+    try {
+      await api('/pedagogy/assessments/' + selectedAssessment.id + '/grades/' + enrollmentId, token, {
+        method: 'PUT', body: JSON.stringify({ score, comment: comment || null }),
+      });
+      onNotice('Note enregistrée.'); await loadGrades();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement de la note impossible.'); }
+    finally { setSaving(false); }
+  }
+
+  async function reviewGrade(gradeId: string, status: 'VALIDATED' | 'REJECTED', comment: string) {
+    setSaving(true); setError('');
+    try {
+      await api('/pedagogy/grades/' + gradeId + '/review', token, {
+        method: 'PATCH', body: JSON.stringify({ status, comment: comment || null }),
+      });
+      onNotice(status === 'VALIDATED' ? 'Note validée.' : 'Note rejetée.'); await loadGrades();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Contrôle de la note impossible.'); }
+    finally { setSaving(false); }
+  }
+
+  return <section className="pedagogy-page">
+    <div className="welcome-row">
+      <div><div className="eyebrow">SUIVI DES ENSEIGNEMENTS ET DES RÉSULTATS</div><h2>Périodes, évaluations et notes</h2>
+        <p>Organisez les trimestres, suivez les évaluations et contrôlez la saisie des notes pour l’année sélectionnée.</p></div>
+      <div className="heading-actions"><button className="btn btn-secondary" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button>
+        {section === 'periods' && canManagePeriods && <button className="btn btn-primary" onClick={() => setPeriodForm(true)}><Plus size={15}/> Nouveau trimestre</button>}
+        {section === 'assessments' && canManageAssessments && <button className="btn btn-primary" onClick={() => setAssessmentForm(true)}><Plus size={15}/> Nouvelle évaluation</button>}
+      </div>
+    </div>
+    <div className="pedagogy-tabs" role="tablist" aria-label="Suivi pédagogique">
+      {sections.map(x => <button key={x.id} role="tab" aria-selected={section === x.id} className={section === x.id ? 'active' : ''} onClick={() => setSection(x.id)}>{x.label}</button>)}
+    </div>
+    {error && <div className="alert alert-error"><CircleAlert size={16}/>{error}<button onClick={() => setError('')} aria-label="Fermer"><X size={15}/></button></div>}
+    {loading && <div className="loading-line"><LoaderCircle className="spin" size={16}/> Chargement du suivi pédagogique…</div>}
+
+    {section === 'periods' && <section className="panel table-panel">
+      <div className="panel-heading"><div><h3>Calendrier trimestriel</h3><p>{periods.length} période(s) configurée(s) pour cette année</p></div></div>
+      {!periods.length && !loading ? <Empty title="Aucun trimestre configuré" detail="Le Censeur peut créer les trimestres prévus au calendrier de l’établissement."/> :
+      <div className="table-wrap"><table><thead><tr><th>TRIMESTRE</th><th>CODE</th><th>PÉRIODE</th><th>DATES</th><th>STATUT</th>{canManagePeriods && <th>ACTIONS</th>}</tr></thead><tbody>
+        {periods.map(p => <tr key={p.id}><td><b className="pedagogy-strong">{p.sequenceNumber}e trimestre</b></td><td>{p.code}</td><td>{p.label}</td><td>{p.startDate} → {p.endDate}</td><td><Pill status={p.status}/></td><td>{canManagePeriods && <div className="row-actions">{p.status === 'PLANNED' && <button className="btn btn-primary btn-small" onClick={() => void changePeriod(p, 'OPEN')}>Ouvrir</button>}{p.status === 'OPEN' && <button className="btn btn-danger btn-small" onClick={() => void changePeriod(p, 'CLOSED')}>Clôturer</button>}</div>}</td></tr>)}
+      </tbody></table></div>}
+    </section>}
+
+    {section === 'assessments' && <section className="panel table-panel">
+      <div className="panel-heading"><div><h3>Évaluations de l’année</h3><p>{assessments.length} évaluation(s) · interrogations, devoirs, compositions et examens blancs</p></div></div>
+      {!assessments.length && !loading ? <Empty title="Aucune évaluation" detail="Les évaluations apparaîtront après leur création par le Censeur."/> :
+      <div className="table-wrap"><table><thead><tr><th>DATE</th><th>CLASSE / MATIÈRE</th><th>ÉVALUATION</th><th>TYPE</th><th>BARÈME</th><th>TRIMESTRE</th><th>STATUT</th>{canManageAssessments && <th>ACTIONS</th>}</tr></thead><tbody>
+        {assessments.map(a => <tr key={a.id}><td>{a.assessmentDate}</td><td><b className="pedagogy-strong">{a.className}</b><small className="table-sub">{a.subjectName}</small></td><td>{a.title}</td><td>{assessmentType(a.assessmentType)}</td><td>{a.maxScore}</td><td>{a.periodLabel}</td><td><Pill status={a.status}/></td>
+          {canManageAssessments && <td><div className="row-actions">{a.status === 'DRAFT' && <button className="btn btn-primary btn-small" onClick={() => void changeAssessment(a, 'OPEN')}>Ouvrir</button>}{a.status === 'OPEN' && <button className="btn btn-danger btn-small" onClick={() => void changeAssessment(a, 'CLOSED')}>Clôturer</button>}</div></td>}</tr>)}
+      </tbody></table></div>}
+    </section>}
+
+    {section === 'grades' && <section className="panel table-panel">
+      <div className="panel-heading panel-heading-wrap"><div><h3>Cahier de notes</h3><p>La Secrétaire et les enseignants saisissent ; le Censeur contrôle et valide.</p></div>
+        <div className="heading-actions"><select aria-label="Choisir une évaluation" value={selectedAssessmentId} onChange={e => setSelectedAssessmentId(e.target.value)}><option value="">Choisir une évaluation</option>{assessments.map(a => <option key={a.id} value={a.id}>{a.className} · {a.subjectName} · {a.title}</option>)}</select>
+          {canEnterGrades && selectedAssessment?.status === 'OPEN' && <button className="btn btn-primary" onClick={() => void submitGrades()} disabled={saving}><Send size={15}/> Soumettre les notes</button>}</div>
+      </div>
+      {!canReadGrades ? <Empty title="Consultation des notes non autorisée" detail="Votre compte ne possède pas le droit de lecture des notes."/> :
+      !selectedAssessment ? <Empty title="Sélectionnez une évaluation" detail="Choisissez une évaluation pour consulter la liste de classe et saisir ou contrôler les notes."/> :
+      !grades.length && !loading ? <Empty title="Aucun élève actif dans cette classe" detail="Vérifiez les inscriptions de l’année scolaire."/> :
+      <div className="table-wrap"><table><thead><tr><th>ÉLÈVE</th><th>NOTE / {selectedAssessment.maxScore}</th><th>STATUT</th><th>OBSERVATION</th><th>ACTIONS</th></tr></thead><tbody>
+        {grades.map(g => <GradeRow key={g.enrollmentId} grade={g} maxScore={Number(selectedAssessment.maxScore)} canEnter={canEnterGrades && selectedAssessment.status === 'OPEN'} canReview={canReviewGrades} saving={saving} onSave={saveGrade} onReview={reviewGrade}/>)}
+      </tbody></table></div>}
+    </section>}
+
+    {periodForm && <Modal title="Créer un trimestre" onClose={() => setPeriodForm(false)} onSubmit={createPeriod} saving={saving}>
+      <label>Numéro du trimestre<select name="sequenceNumber" required defaultValue="1"><option value="1">1er trimestre</option><option value="2">2e trimestre</option><option value="3">3e trimestre</option></select></label>
+      <label>Code<input name="code" required maxLength={30} placeholder="T1" /></label>
+      <label>Intitulé<input name="label" required maxLength={100} placeholder="Premier trimestre" /></label>
+      <label>Date de début<input name="startDate" type="date" required /></label>
+      <label>Date de fin<input name="endDate" type="date" required /></label>
+    </Modal>}
+    {assessmentForm && <Modal title="Créer une évaluation" onClose={() => setAssessmentForm(false)} onSubmit={createAssessment} saving={saving}>
+      <label>Affectation classe / matière<select name="teacherAssignmentId" required defaultValue=""><option value="" disabled>Choisir une affectation</option>{assignments.filter(a => a.active).map(a => <option key={a.id} value={a.id}>{a.className} · {a.subjectName} · {a.teacherName}</option>)}</select></label>
+      <label>Trimestre<select name="schoolPeriodId" required defaultValue=""><option value="" disabled>Choisir un trimestre ouvert</option>{periods.filter(p => p.status === 'OPEN').map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
+      <label>Intitulé<input name="title" required maxLength={180} placeholder="Devoir n°1" /></label>
+      <label>Type<select name="assessmentType" required><option value="INTERROGATION">Interrogation</option><option value="DEVOIR">Devoir</option><option value="COMPOSITION">Composition</option><option value="EXAMEN_BLANC">Examen blanc</option><option value="AUTRE">Autre</option></select></label>
+      <label>Date<input name="assessmentDate" type="date" required /></label>
+      <div className="form-grid-two"><label>Barème<input name="maxScore" type="number" min="0.01" step="0.01" required defaultValue="20"/></label><label>Coefficient<input name="coefficient" type="number" min="0.01" step="0.01" required defaultValue="1"/></label></div>
+    </Modal>}
+  </section>;
+}
+
+function GradeRow({ grade, maxScore, canEnter, canReview, saving, onSave, onReview }: {
+  grade: Grade; maxScore: number; canEnter: boolean; canReview: boolean; saving: boolean;
+  onSave: (id: string, score: number, comment: string) => Promise<void>;
+  onReview: (id: string, status: 'VALIDATED' | 'REJECTED', comment: string) => Promise<void>;
+}) {
+  const [score, setScore] = useState(grade.score == null ? '' : String(grade.score));
+  const [comment, setComment] = useState(grade.comment ?? '');
+  const [reason, setReason] = useState('');
+  useEffect(() => { setScore(grade.score == null ? '' : String(grade.score)); setComment(grade.comment ?? ''); }, [grade.score, grade.comment]);
+  return <tr><td><b className="pedagogy-strong">{grade.lastName} {grade.firstName}</b><small className="table-sub">{grade.studentNumber}</small></td>
+    <td>{canEnter && (!grade.status || grade.status === 'ENTERED' || grade.status === 'REJECTED') ?
+      <div className="grade-input"><input aria-label={'Note de ' + grade.lastName} type="number" min="0" max={maxScore} step="0.01" value={score} onChange={e => setScore(e.target.value)} placeholder="—"/><button className="btn btn-secondary btn-small" disabled={saving || score === '' || Number(score) < 0 || Number(score) > maxScore} onClick={() => void onSave(grade.enrollmentId, Number(score), comment)}>Enregistrer</button></div> :
+      <b>{grade.score == null ? '—' : grade.score}</b>}</td>
+    <td><Pill status={grade.status ?? 'NOT_ENTERED'}/></td>
+    <td>{canEnter && grade.status !== 'VALIDATED' ? <input aria-label="Observation" value={comment} onChange={e => setComment(e.target.value)} maxLength={2000} placeholder="Observation"/> : (grade.comment || '—')}</td>
+    <td>{canReview && grade.gradeId && grade.status === 'SUBMITTED' ? <div className="grade-review"><input aria-label="Motif de décision" value={reason} onChange={e => setReason(e.target.value)} placeholder="Commentaire / motif"/><div className="row-actions"><button className="btn btn-primary btn-small" disabled={saving} onClick={() => void onReview(grade.gradeId!, 'VALIDATED', reason)}>Valider</button><button className="btn btn-danger btn-small" disabled={saving || !reason.trim()} onClick={() => void onReview(grade.gradeId!, 'REJECTED', reason)}>Rejeter</button></div></div> : grade.reviewedAt ? 'Contrôlée' : '—'}</td>
+  </tr>;
+}
+
+function Modal({ title, onClose, onSubmit, saving, children }: { title: string; onClose: () => void; onSubmit: (e: FormEvent<HTMLFormElement>) => void; saving: boolean; children: React.ReactNode }) {
+  return <div className="modal-backdrop" role="presentation" onMouseDown={e => {if(e.target === e.currentTarget) onClose();}}>
+    <form className="modal-card pedagogy-modal" onSubmit={onSubmit}><div className="modal-head"><div><div className="eyebrow">GESTION PÉDAGOGIQUE</div><h2>{title}</h2></div><button type="button" className="icon-button" onClick={onClose}><X size={18}/></button></div>
+      {children}<div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={onClose}>Annuler</button><button className="btn btn-primary" disabled={saving}>{saving ? <LoaderCircle className="spin" size={15}/> : <Check size={15}/>} Enregistrer</button></div></form>
+  </div>;
+}
+
+function Empty({ title, detail }: { title: string; detail: string }) {
+  return <div className="empty-state"><div className="empty-icon"><ClipboardList size={20}/></div><b>{title}</b><p>{detail}</p></div>;
+}
+function Pill({ status }: { status: string }) {
+  const map: Record<string, [string, string]> = {
+    PLANNED: ['Planifiée', 'status-neutral'], OPEN: ['Ouverte', 'status-success'], CLOSED: ['Clôturée', 'status-danger'],
+    DRAFT: ['Brouillon', 'status-neutral'], ENTERED: ['Saisie', 'status-info'], SUBMITTED: ['Soumise', 'status-warning'],
+    VALIDATED: ['Validée', 'status-success'], REJECTED: ['À corriger', 'status-danger'], NOT_ENTERED: ['Non saisie', 'status-neutral'],
+  };
+  const [label, cls] = map[status] ?? [status, 'status-neutral'];
+  return <span className={'status-pill ' + cls}>{label}</span>;
+}
+function assessmentType(value: string) {
+  return ({ INTERROGATION: 'Interrogation', DEVOIR: 'Devoir', COMPOSITION: 'Composition', EXAMEN_BLANC: 'Examen blanc', AUTRE: 'Autre' } as Record<string,string>)[value] ?? value;
+}
