@@ -62,7 +62,7 @@ public class AttendanceService {
                 rs.getObject("attendance_date", LocalDate.class),
                 rs.getString("session"),
                 rs.getString("status"),
-                (Integer) rs.getObject("late_minutes"),
+                rs.getObject("late_minutes", Integer.class),
                 rs.getBoolean("is_justified"),
                 rs.getString("justification"),
                 rs.getObject("recorded_at", java.time.OffsetDateTime.class)),
@@ -92,7 +92,7 @@ public class AttendanceService {
                 rs.getObject("attendance_date", LocalDate.class),
                 rs.getString("session"),
                 rs.getString("status"),
-                (Integer) rs.getObject("late_minutes"),
+                rs.getObject("late_minutes", Integer.class),
                 rs.getBoolean("is_justified"),
                 rs.getString("justification"),
                 rs.getObject("recorded_at", java.time.OffsetDateTime.class)), enrollmentId);
