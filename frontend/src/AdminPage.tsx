@@ -92,9 +92,10 @@ export default function AdminPage({ token, permissions, onNotice }: Props) {
   }
 
   async function createUser(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget); setSaving(true); setError('');
+    event.preventDefault(); const data = new FormData(event.currentTarget); setError('');
     const selectedRoles = data.getAll('roles').map(String);
     if (!selectedRoles.length) { setError('Attribuez au moins un rôle au nouveau compte.'); return; }
+    setSaving(true);
     try {
       await api('/admin/users', token, { method: 'POST', body: JSON.stringify({
         username: data.get('username'), temporaryPassword: data.get('temporaryPassword'),
