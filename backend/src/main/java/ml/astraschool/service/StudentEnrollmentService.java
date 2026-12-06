@@ -6,6 +6,7 @@ import java.util.UUID;
 import ml.astraschool.dto.students.EnrollmentRequest;
 import ml.astraschool.dto.students.EnrollmentSummary;
 import ml.astraschool.dto.students.EnrollmentTransferRequest;
+import ml.astraschool.dto.students.EnrollmentProgressionRequest;
 import ml.astraschool.dto.students.StudentRequest;
 import ml.astraschool.dto.students.StudentSummary;
 import ml.astraschool.dto.students.StudentDepartureRequest;
@@ -161,6 +162,114 @@ public class StudentEnrollmentService {
         } catch (DataIntegrityViolationException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Une inscription existe déjà pour cet élève dans cette année, ou le numéro est déjà utilisé.", ex);
+        }
+    }
+
+    @Transactional
+    public UUID progressToNextYear(UUID sourceEnrollmentId,
+            EnrollmentProgressionRequest request, UUID actorId) {
+        ProgressionSource source = jdbc.query("""
+                SELECT e.student_id, e.academic_year_id, e.student_status, e.status AS enrollment_status,
+                       ay.status AS source_year_status, cl.code AS source_level_code,
+                       cl.display_order AS source_level_order, sc.series_id AS source_series_id,
+                       ser.code AS source_series_code, d.proposed_outcome, d.workflow_status AS decision_status
+                  FROM enrollment e
+                  JOIN student st ON st.id = e.student_id
+                  JOIN academic_year ay ON ay.id = e.academic_year_id
+                  JOIN school_class sc ON sc.id = e.school_class_id
+                  JOIN class_level cl ON cl.id = sc.class_level_id
+                  LEFT JOIN series ser ON ser.id = sc.series_id
+                  LEFT JOIN annual_student_decision d ON d.enrollment_id = e.id
+                 WHERE e.id = ?
+                 FOR UPDATE OF e, st, ay
+                """, rs -> rs.next() ? new ProgressionSource(
+                rs.getObject("student_id", UUID.class),
+                rs.getObject("academic_year_id", UUID.class),
+                rs.getString("student_status"), rs.getString("enrollment_status"),
+                rs.getString("source_year_status"), rs.getString("source_level_code"),
+                rs.getInt("source_level_order"), rs.getObject("source_series_id", UUID.class),
+                rs.getString("source_series_code"), rs.getString("proposed_outcome"),
+                rs.getString("decision_status")) : null, sourceEnrollmentId);
+        if (source == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Inscription de l'année précédente introuvable.");
+        }
+        if (!"ACTIVE".equals(source.enrollmentStatus()) || !"CLOSED".equals(source.sourceYearStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le passage annuel exige une inscription active d'une année scolaire clôturée.");
+        }
+        if (!"APPROVED".equals(source.decisionStatus())
+                || !List.of("PASS", "REPEAT").contains(source.proposedOutcome())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le passage ou le redoublement exige une décision annuelle approuvée par le conseil compétent.");
+        }
+        Boolean studentActive = jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM student WHERE id = ? AND status = 'ACTIVE')",
+                Boolean.class, source.studentId());
+        if (!Boolean.TRUE.equals(studentActive)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le dossier de l'élève n'est pas actif.");
+        }
+        Boolean targetYearOpen = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM academic_year WHERE id = ? AND status = 'OPEN')
+                """, Boolean.class, request.targetAcademicYearId());
+        if (!Boolean.TRUE.equals(targetYearOpen)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "L'année scolaire de destination doit être ouverte.");
+        }
+
+        TargetClass target = jdbc.query("""
+                SELECT sc.id, cl.code AS level_code, cl.display_order, ser.code AS series_code
+                  FROM school_class sc
+                  JOIN class_level cl ON cl.id = sc.class_level_id
+                  LEFT JOIN series ser ON ser.id = sc.series_id
+                 WHERE sc.id = ? AND sc.academic_year_id = ? AND sc.is_active = TRUE
+                """, rs -> rs.next() ? new TargetClass(
+                rs.getObject("id", UUID.class), rs.getString("level_code"),
+                rs.getInt("display_order"), rs.getString("series_code")) : null,
+                request.targetClassId(), request.targetAcademicYearId());
+        if (target == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La classe de destination doit être active et appartenir à la nouvelle année scolaire.");
+        }
+        int expectedOrder = "PASS".equals(source.proposedOutcome())
+                ? source.sourceLevelOrder() + 1 : source.sourceLevelOrder();
+        if (target.displayOrder() != expectedOrder) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La classe choisie ne correspond pas à la décision annuelle : passage au niveau supérieur ou redoublement.");
+        }
+        if ("REPEAT".equals(source.proposedOutcome())
+                && !java.util.Objects.equals(source.sourceSeriesCode(), target.seriesCode())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "En cas de redoublement, l'élève doit rester dans la même série.");
+        }
+        if ("11E".equals(source.sourceLevelCode()) && "PASS".equals(source.proposedOutcome())
+                && !java.util.Objects.equals(source.sourceSeriesCode(), target.seriesCode())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le passage de 11e en 12e doit conserver la série de l'élève.");
+        }
+
+        ensureClassCapacity(request.targetClassId(), request.targetAcademicYearId());
+        try {
+            UUID newEnrollmentId = jdbc.queryForObject("""
+                    INSERT INTO enrollment (
+                        student_id, academic_year_id, school_class_id, student_status,
+                        enrollment_date, enrollment_number
+                    ) VALUES (?, ?, ?, ?, COALESCE(?, CURRENT_DATE), ?)
+                    RETURNING id
+                    """, UUID.class, source.studentId(), request.targetAcademicYearId(),
+                    request.targetClassId(), source.studentStatus(), request.enrollmentDate(),
+                    request.enrollmentNumber().trim());
+            jdbc.update("""
+                    UPDATE enrollment SET status = 'COMPLETED', updated_at = now()
+                     WHERE id = ? AND status = 'ACTIVE'
+                    """, sourceEnrollmentId);
+            audit(actorId, "ANNUAL_PROGRESSION_CREATED", "ENROLLMENT", newEnrollmentId,
+                    "{\"sourceEnrollmentId\":\"" + sourceEnrollmentId + "\",\"outcome\":\""
+                            + source.proposedOutcome() + "\"}");
+            return newEnrollmentId;
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Une affectation existe déjà pour cet élève dans l'année cible, ou le numéro d'inscription est déjà utilisé.", ex);
         }
     }
 
@@ -436,8 +545,11 @@ public class StudentEnrollmentService {
                 SELECT capacity FROM school_class
                  WHERE id = ? AND academic_year_id = ? AND is_active = TRUE
                  FOR UPDATE
-                """, rs -> rs.next() ? rs.getObject("capacity", Integer.class) : null,
-                classId, academicYearId);
+                """, rs -> {
+            if (!rs.next()) return null;
+            int value = rs.getInt("capacity");
+            return rs.wasNull() ? null : value;
+        }, classId, academicYearId);
         if (capacity == null) {
             Boolean classExists = jdbc.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM school_class
@@ -474,6 +586,11 @@ public class StudentEnrollmentService {
     }
 
     private record EnrollmentState(UUID yearId, UUID classId, String status, String yearStatus) {}
+    private record ProgressionSource(UUID studentId, UUID sourceYearId, String studentStatus,
+            String enrollmentStatus, String sourceYearStatus, String sourceLevelCode,
+            int sourceLevelOrder, UUID sourceSeriesId, String sourceSeriesCode,
+            String proposedOutcome, String decisionStatus) {}
+    private record TargetClass(UUID id, String levelCode, int displayOrder, String seriesCode) {}
     private record StudentState(UUID id, String status) {}
     private record DepartureEnrollment(UUID id, String status, String yearStatus) {}
 }
