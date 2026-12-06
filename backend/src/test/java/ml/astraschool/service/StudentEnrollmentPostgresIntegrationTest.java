@@ -138,6 +138,90 @@ class StudentEnrollmentPostgresIntegrationTest {
     }
 
     @Test
+    void rejectsProgressionWhenAnnualDecisionHasNotBeenApproved() {
+        UUID sourceYear = createYear("CLOSED");
+        UUID targetYear = createYear("OPEN");
+        UUID sourceClass = createClass(sourceYear, "10E", null);
+        UUID targetClass = createClass(targetYear, "11E", null);
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID sourceEnrollment = createRawEnrollment(
+                student, sourceYear, sourceClass, "NO-DECISION-" + token(), actor);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> transactions.execute(status -> service.progressToNextYear(
+                        sourceEnrollment,
+                        new EnrollmentProgressionRequest(targetYear, targetClass,
+                                "NO-DECISION-NEXT-" + token(), null),
+                        actor)));
+
+        assertEquals(409, error.getStatusCode().value());
+        assertEquals("ACTIVE", jdbc.queryForObject(
+                "SELECT status FROM enrollment WHERE id = ?", String.class, sourceEnrollment));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*)::int FROM enrollment WHERE student_id = ?",
+                Integer.class, student));
+    }
+
+    @Test
+    void approvedRepeatKeepsStudentInTheSameClassLevel() {
+        UUID sourceYear = createYear("CLOSED");
+        UUID targetYear = createYear("OPEN");
+        UUID sourceClass = createClass(sourceYear, "10E", null);
+        UUID repeatClass = createClass(targetYear, "10E", null);
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID sourceEnrollment = createRawEnrollment(
+                student, sourceYear, sourceClass, "REPEAT-SRC-" + token(), actor);
+        createApprovedAnnualDecision(sourceEnrollment, sourceYear, actor, "REPEAT");
+
+        UUID repeatedEnrollment = transactions.execute(status -> service.progressToNextYear(
+                sourceEnrollment,
+                new EnrollmentProgressionRequest(targetYear, repeatClass,
+                        "REPEAT-NEXT-" + token(), null),
+                actor));
+
+        assertNotNull(repeatedEnrollment);
+        assertEquals("COMPLETED", jdbc.queryForObject(
+                "SELECT status FROM enrollment WHERE id = ?", String.class, sourceEnrollment));
+        assertEquals(repeatClass, jdbc.queryForObject(
+                "SELECT school_class_id FROM enrollment WHERE id = ?", UUID.class, repeatedEnrollment));
+    }
+
+    @Test
+    void failedProgressionRollsBackAndLeavesPreviousEnrollmentActive() {
+        UUID sourceYear = createYear("CLOSED");
+        UUID targetYear = createYear("OPEN");
+        UUID sourceClass = createClass(sourceYear, "10E", null);
+        UUID targetClass = createClass(targetYear, "11E", 1);
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID alreadyAssignedStudent = createStudent();
+        UUID sourceEnrollment = createRawEnrollment(
+                student, sourceYear, sourceClass, "ROLLBACK-SRC-" + token(), actor);
+        createRawEnrollment(alreadyAssignedStudent, targetYear, targetClass,
+                "ROLLBACK-OCCUPIED-" + token(), actor);
+        createApprovedAnnualDecision(sourceEnrollment, sourceYear, actor, "PASS");
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> transactions.execute(status -> service.progressToNextYear(
+                        sourceEnrollment,
+                        new EnrollmentProgressionRequest(targetYear, targetClass,
+                                "ROLLBACK-NEXT-" + token(), null),
+                        actor)));
+
+        assertEquals(409, error.getStatusCode().value());
+        assertEquals("ACTIVE", jdbc.queryForObject(
+                "SELECT status FROM enrollment WHERE id = ?", String.class, sourceEnrollment));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*)::int FROM enrollment WHERE student_id = ?",
+                Integer.class, student));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*)::int FROM enrollment WHERE school_class_id = ? AND status = 'ACTIVE'",
+                Integer.class, targetClass));
+    }
+
+    @Test
     void concurrentAdmissionsCannotExceedTheLastAvailableSeat() throws Exception {
         UUID year = createYear("OPEN");
         UUID classId = createClass(year, "10E", 1);
