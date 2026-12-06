@@ -288,3 +288,12 @@ Permission : `REPORT_CARD_PUBLISH` (Censeur, Proviseur et Administrateur selon l
 Conditions : période clôturée, règles de calcul explicitement configurées, nombre minimal de matières atteint et aucune note en attente de validation. Un seul bulletin est autorisé par inscription et période.
 
 La publication enregistre une copie JSON immuable du contenu et de l'en-tête de l'établissement (nom, logo, adresse, contacts, Académie, CAP et informations complémentaires). Une modification ultérieure de la fiche établissement ne réécrit donc pas les bulletins publiés. Une correction ultérieure devra passer par une procédure explicite de révocation/rectification, pas par une modification silencieuse.
+
+
+### Consulter un bulletin publié
+
+`GET /api/pedagogy/report-cards/{id}`
+
+Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
+
+Retourne les instantanés JSON du bulletin et de son en-tête, ainsi que son identifiant, son statut, sa moyenne générale et les informations de publication. La réponse utilise les données figées au moment de la publication, et non la fiche actuelle de l'établissement.
