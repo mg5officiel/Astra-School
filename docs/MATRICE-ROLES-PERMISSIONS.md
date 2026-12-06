@@ -155,3 +155,13 @@ Les notes des compositions et examens blancs restent dans les évaluations exist
 - **Enseignant, SG, Économe et Promoteur** : aucun accès à la modification de cet historique.
 - Toute nouvelle entrée ou annulation rouvre la vérification. Les entrées annulées sont conservées.
 - Une décision `REPEAT` ne peut pas être approuvée tant que le dossier n'a pas été explicitement marqué comme vérifié.
+
+
+## Administration institutionnelle et comptes
+
+- **Proviseur** : `ESTABLISHMENT_READ` et `ESTABLISHMENT_UPDATE` pour tenir à jour l'identité officielle de l'établissement ; `ACADEMIC_YEAR_READ` et `ACADEMIC_YEAR_MANAGE` pour administrer le calendrier scolaire.
+- **Promoteur, Secrétaire et rôles métier** : consultation du profil institutionnel uniquement lorsque `ESTABLISHMENT_READ` leur est attribuée.
+- **Administrateur** : toutes les permissions, dont la gestion des comptes et l'attribution des rôles.
+- **Proviseur** : `USER_READ` en lecture seule sur les comptes ; il ne peut ni créer un compte, ni désactiver un utilisateur, ni attribuer des rôles.
+- **Comptes utilisateurs** : création, modification, activation/désactivation et attribution des rôles sont des actions distinctes, protégées par permissions et journalisées. La création impose un mot de passe temporaire et le changement à la première connexion.
+- **Années scolaires** : l'ouverture et la clôture sont des transitions contrôlées par le backend ; une seule année peut être ouverte. Les années clôturées restent consultables.
