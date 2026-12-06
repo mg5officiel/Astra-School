@@ -370,6 +370,12 @@ Permission : `REPORT_CARD_READ` (hors rôle enseignant seul).
 
 La période doit être de type `TRIMESTER`. La prévisualisation retourne les moyennes de classe et de composition, la moyenne de chaque discipline, les coefficients, la moyenne générale, les notes en attente et les blocages éventuels.
 
+### Aperçu à l’écran et contrôles de publication
+
+L’écran « Aperçu des bulletins » consomme directement les routes de prévisualisation ci-dessus. Il affiche, pour chaque matière, la moyenne de classe, la composition, le coefficient, la moyenne disciplinaire, les points pondérés et les volumes de notes validées/en attente. Les motifs de blocage sont affichés avant toute action de publication. L’écran ne recalcule pas les moyennes côté navigateur.
+
+La publication trimestrielle reste réservée à `REPORT_CARD_PUBLISH` et le serveur impose la clôture du trimestre, la validation des notes, les règles de notes manquantes et le seuil minimal de matières. Une publication déjà existante est refusée par la contrainte d’unicité.
+
 ### Publier un bulletin trimestriel
 
 `POST /api/pedagogy/report-cards/publish?enrollmentId={uuid}&schoolPeriodId={uuid}`
@@ -387,6 +393,12 @@ La formule par défaut est :
 `MA = somme des moyennes des bulletins trimestriels publiés disponibles / nombre de bulletins trimestriels disponibles`
 
 Seuls les bulletins trimestriels effectivement publiés sont pris en compte. Ainsi, avec deux trimestres publiés à 12 et 14, la moyenne annuelle est 13/20. Avec un seul trimestre publié à 15, elle est 15/20.
+
+### Aperçu annuel à l’écran
+
+L’écran annuel affiche uniquement les bulletins trimestriels publiés, leurs moyennes et leurs dates de publication. Il indique le nombre de trimestres disponibles sur trois, sans fabriquer de trimestre manquant ni de note zéro. La moyenne affichée est la moyenne arithmétique des seuls bulletins disponibles.
+
+La publication annuelle est désactivée dans l’interface tant que l’année n’est pas clôturée ou qu’aucun bulletin trimestriel publié n’est disponible. Le backend répète ces contrôles et conserve un instantané immuable.
 
 ### Prévisualiser la moyenne annuelle
 
