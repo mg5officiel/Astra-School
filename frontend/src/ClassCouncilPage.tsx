@@ -108,7 +108,15 @@ export default function ClassCouncilPage({ token, permissions, yearId, onNotice 
       await api('/pedagogy/annual-decision-policy', token, {
         method: 'PUT',
         body: JSON.stringify({
-          ...repeatPolicy,
+          academicYearId: repeatPolicy.academicYearId,
+          classLevelId: repeatPolicy.classLevelId,
+          passThreshold: repeatPolicy.passThreshold,
+          repeatMinimum: repeatPolicy.repeatMinimum,
+          appreciationVeryGood: repeatPolicy.appreciationVeryGood,
+          appreciationGood: repeatPolicy.appreciationGood,
+          appreciationFairlyGood: repeatPolicy.appreciationFairlyGood,
+          appreciationPassable: repeatPolicy.appreciationPassable,
+          appreciationWeak: repeatPolicy.appreciationWeak,
           maxTotalRepeats: Number(policyDraft.maxTotalRepeats),
           maxRepeatsSameLevel: Number(policyDraft.maxRepeatsSameLevel),
         }),
