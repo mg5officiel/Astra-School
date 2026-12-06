@@ -33,6 +33,21 @@ class GradingFormulaTest {
     }
 
     @Test
+    void annualAverageSupportsOnlyOnePublishedTrimester() {
+        BigDecimal result = GradingFormula.annualAverage(
+                List.of(new BigDecimal("11.50")), 2, RoundingMode.HALF_UP);
+        assertEquals(new BigDecimal("11.50"), result);
+    }
+
+    @Test
+    void annualAverageSupportsAllThreePublishedTrimesters() {
+        BigDecimal result = GradingFormula.annualAverage(
+                List.of(new BigDecimal("12.00"), new BigDecimal("14.00"), new BigDecimal("16.00")),
+                2, RoundingMode.HALF_UP);
+        assertEquals(new BigDecimal("14.00"), result);
+    }
+
+    @Test
     void weightedAverageIsUnavailableWhenNoSubjectCanBeCounted() {
         assertEquals(null, GradingFormula.weightedGeneralAverage(
                 BigDecimal.ZERO, BigDecimal.ZERO, 2, RoundingMode.HALF_UP));
