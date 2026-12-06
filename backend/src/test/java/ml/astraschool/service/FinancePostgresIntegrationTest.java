@@ -160,6 +160,45 @@ class FinancePostgresIntegrationTest {
                         """, regular, schedule));
     }
 
+    @Test
+    void confirmedPaymentAllocationsAndCancellationEvidenceAreImmutable() {
+        UUID year = createYear();
+        UUID classId = createClass(year);
+        UUID actor = createActor();
+        UUID enrollment = createEnrollment(year, classId, "REGULIER");
+        createSchedule(year, "TENUE_SCOLAIRE", "100000");
+        transactions.execute(s -> service.generateCharges(year, actor));
+        UUID charge = jdbc.queryForObject("SELECT id FROM student_charge WHERE enrollment_id = ?",
+                UUID.class, enrollment);
+        UUID payment = transactions.execute(s -> service.registerPayment(
+                new PaymentRequest(enrollment, new BigDecimal("25000"), "CASH",
+                        null, null,
+                        java.util.List.of(new PaymentRequest.Allocation(charge, new BigDecimal("25000")))),
+                actor));
+        UUID cancellation = jdbc.queryForObject(
+                "SELECT id FROM payment_cancellation WHERE payment_id = ?",
+                (rs) -> null, payment);
+
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                jdbc.update("UPDATE payment_allocation SET amount_allocated = 20000 WHERE payment_id = ?",
+                        payment));
+
+        transactions.execute(s -> {
+            service.cancelPayment(payment, "Correction de caisse", actor);
+            return null;
+        });
+
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                jdbc.update("UPDATE payment SET amount = 1 WHERE id = ?", payment));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                jdbc.update("UPDATE payment SET status = 'CONFIRMED' WHERE id = ?", payment));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                jdbc.update("UPDATE payment_cancellation SET reason = 'Motif altéré' WHERE payment_id = ?",
+                        payment));
+        assertEquals("Correction de caisse", jdbc.queryForObject(
+                "SELECT reason FROM payment_cancellation WHERE payment_id = ?", String.class, payment));
+    }
+
     private UUID createYear() {
         return jdbc.queryForObject("""
                 INSERT INTO academic_year(label, start_date, end_date, status, is_active)
