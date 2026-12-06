@@ -57,8 +57,10 @@ public class FinanceService {
                     RETURNING id
                     """, UUID.class, request.academicYearId(), feeTypeId, request.classLevelId(),
                     request.amount(), request.dueDate(), request.mandatory());
-            audit(actorId, "FEE_SCHEDULE_CREATED", "FEE_SCHEDULE", id,
-                    "{\"feeCode\":\"" + request.feeCode() + "\",\"amount\":\"" + request.amount() + "\"}");
+            jdbc.update("""
+                    INSERT INTO audit_log (actor_user_id, action, entity_type, entity_id, details)
+                    VALUES (?, 'FEE_SCHEDULE_CREATED', 'FEE_SCHEDULE', ?, jsonb_build_object('feeCode', ?, 'amount', ?))
+                    """, actorId, id.toString(), request.feeCode(), request.amount());
             return id;
         } catch (org.springframework.dao.DataIntegrityViolationException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -233,8 +235,10 @@ public class FinanceService {
                 """, paymentId, reason.trim(), actorId);
         jdbc.update("UPDATE payment SET status = 'CANCELLED' WHERE id = ?", paymentId);
         chargeIds.forEach(this::refreshChargeStatus);
-        audit(actorId, "PAYMENT_CANCELLED", "PAYMENT", paymentId,
-                "{\"reason\":\"" + reason.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}");
+        jdbc.update("""
+                INSERT INTO audit_log (actor_user_id, action, entity_type, entity_id, details)
+                VALUES (?, 'PAYMENT_CANCELLED', 'PAYMENT', ?, jsonb_build_object('reason', ?))
+                """, actorId, paymentId.toString(), reason);
     }
 
     private void refreshChargeStatus(UUID chargeId) {
