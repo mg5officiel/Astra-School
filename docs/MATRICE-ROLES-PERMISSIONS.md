@@ -1,0 +1,56 @@
+# Matrice des rôles et permissions — Astra-School
+
+Cette matrice traduit les responsabilités fonctionnelles validées pour un établissement privé unique d'enseignement secondaire général au Mali.
+
+## Principes
+
+- Le rôle ADMINISTRATEUR conserve tous les droits techniques et fonctionnels.
+- Les autres rôles reçoivent uniquement les permissions listées ci-dessous.
+- Une permission autorise une action fonctionnelle, mais ne remplace jamais les contrôles de périmètre : année scolaire active, classes affectées, matières enseignées et état de validation.
+- Les actions sensibles (annulation d'un paiement, validation d'une dépense, publication d'un bulletin) doivent être journalisées.
+- Le Promoteur consulte les indicateurs et états ; il ne saisit ni ne modifie les opérations quotidiennes.
+- La Secrétaire saisit les notes. Le Censeur en assure le contrôle pédagogique et la validation.
+- Le Proviseur supervise et valide les décisions qui relèvent de la direction ; il ne réalise pas les opérations quotidiennes à la place des responsables.
+
+## Matrice synthétique
+
+| Domaine | Promoteur | Proviseur | Censeur | SG | Économe | Secrétaire | Enseignant |
+|---|---|---|---|---|---|---|---|
+| Tableau de bord | Global | Global | Pédagogique | Vie scolaire | Financier | Administratif | Ses classes |
+| Élèves / inscriptions | Lecture | Supervision + gestion | Lecture | Lecture | Lecture | Création et gestion | Lecture limitée |
+| Classes / séries | Lecture | Supervision | Gestion | Lecture de ses classes | — | Lecture | Lecture de ses classes |
+| Emplois du temps / examens | — | Supervision | Gestion | Consultation utile | — | Appui administratif | Consultation de ses cours |
+| Notes | Lecture des résultats | Supervision | Contrôle / validation | — | — | Saisie | Saisie limitée |
+| Bulletins | Consultation | Validation / publication | Préparation / validation pédagogique | — | — | Édition administrative | Consultation |
+| Présences / discipline | Indicateurs | Supervision | Consultation | Gestion | — | — | Consultation de ses classes |
+| Paiements / recettes | Lecture globale | Supervision | — | — | Gestion | — | — |
+| Dépenses | Lecture | Validation | — | — | Saisie / gestion | — | — |
+| Paie | Lecture | Supervision | — | — | Gestion | — | — |
+| Comptes utilisateurs | — | Lecture limitée | — | — | — | — | — |
+
+La colonne « lecture limitée » ou « consultation » doit être appliquée aux données du périmètre professionnel concerné, jamais comme un accès général non filtré.
+
+## Permissions techniques
+
+Les permissions sont stockées dans `app_permission` et attribuées aux rôles via `role_permission`. La migration `V6__business_role_permissions.sql` ajoute les permissions complémentaires et initialise les attributions des sept rôles métier.
+
+Les permissions complémentaires comprennent notamment :
+- finance : `FINANCE_OVERVIEW`, `EXPENSE_READ`, `EXPENSE_MANAGE`, `EXPENSE_APPROVE`, `PAYMENT_REMINDER_MANAGE` ;
+- paie : `PAYROLL_READ`, `PAYROLL_MANAGE` ;
+- pédagogie : `SCHEDULE_MANAGE`, `EXAM_MANAGE`, `GRADE_ENTRY`, `GRADE_REVIEW` ;
+- vie scolaire : `DISCIPLINE_MANAGE` ;
+- administration : `CERTIFICATE_ISSUE`, `CORRESPONDENCE_MANAGE` ;
+- consultation : `ENROLLMENT_READ`, `REPORTS_READ`.
+
+## Contrôles complémentaires obligatoires avant mise en production
+
+1. **Enseignant** : limiter lecture et saisie aux classes, matières et évaluations qui lui sont affectées. Une permission `GRADE_ENTRY` seule ne suffit pas.
+2. **Année scolaire** : toutes les opérations d'écriture doivent porter explicitement l'identifiant de l'année scolaire et vérifier qu'elle est ouverte. Les données historiques restent consultables selon les droits.
+3. **Notes** : la saisie par la Secrétaire et les enseignants doit être distincte de la validation par le Censeur ; une note publiée ne doit pas être modifiée sans procédure de correction auditée.
+4. **Proviseur** : les validations doivent être matérialisées par des états métier et des traces, pas uniquement par un droit de consultation.
+5. **Promoteur** : les données financières doivent être agrégées ou consultables en lecture seule ; aucune permission d'encaissement, de dépense, de paie ou de modification tarifaire ne lui est attribuée.
+6. **Paie et dépenses** : les modules et tables correspondants restent à concevoir ; les permissions sont préparées, mais elles ne signifient pas que ces fonctionnalités sont déjà développées.
+
+## Évolution
+
+Toute modification de la matrice doit être versionnée par migration Flyway et documentée. Les permissions ne doivent pas être attribuées manuellement en production sans audit.
