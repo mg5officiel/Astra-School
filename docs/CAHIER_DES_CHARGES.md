@@ -88,3 +88,8 @@ Le logiciel applique par défaut les règles de calcul de l'article 6 de l'arrê
 Le calendrier prévoit normalement trois trimestres. En cas de perturbations, le bulletin annuel utilise uniquement les moyennes trimestrielles réellement disponibles et publiées. La moyenne annuelle est la somme de ces moyennes divisée par leur nombre réel. Un trimestre absent n'est jamais assimilé à zéro et le diviseur n'est pas forcé à trois.
 
 Le bulletin annuel n'est publié qu'après clôture de l'année scolaire et conserve la liste des trimestres pris en compte, la moyenne calculée et l'instantané de l'en-tête de l'établissement.
+
+
+## Classements et décisions de fin d'année
+
+Les classements sont établis par classe à partir des bulletins annuels publiés uniquement, avec rang partagé en cas d'égalité. Les appréciations sont configurables par le Proviseur. Les propositions de passage, redoublement ou transmission d'une proposition d'exclusion sont soumises à la délibération du conseil de classe et à la validation de la direction. Le système ne prononce pas d'exclusion définitive.
