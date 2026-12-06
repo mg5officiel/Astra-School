@@ -132,9 +132,9 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
     } catch (e) { setError(e instanceof Error ? e.message : 'Planification impossible.'); }
     finally { setSaving(false); }
   }
-  async function postAction(path: string, message: string, body?: unknown) {
+  async function postAction(path: string, message: string, body?: unknown, method: 'POST' | 'PUT' = 'POST') {
     setError('');
-    try { await api(path, token, { method: 'POST', ...(body ? { body: JSON.stringify(body) } : {}) }); onNotice(message); await load(); }
+    try { await api(path, token, { method, ...(body ? { body: JSON.stringify(body) } : {}) }); onNotice(message); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : 'Opération impossible.'); }
   }
   async function cancelSlot(slot: Slot) {
@@ -159,7 +159,7 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
     let note: string | null = null;
     if (status === 'EXCUSED') { note = window.prompt('Motif obligatoire de l’absence excusée :')?.trim() || null; if (!note) return; }
     await postAction('/pedagogy/exams/sessions/' + selectedExamId + '/candidates/' + candidate.enrollmentId + '/attendance',
-      'Émargement enregistré.', { status, note });
+      'Émargement enregistré.', { status, note }, 'PUT');
     await loadCandidates();
   }
 
