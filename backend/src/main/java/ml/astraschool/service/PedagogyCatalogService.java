@@ -30,7 +30,12 @@ public class PedagogyCatalogService {
                 """, (rs, n) -> new SeriesOption(rs.getObject("id", UUID.class),
                 rs.getString("code"), rs.getString("label")));
         List<SubjectOption> subjects = listSubjects();
-        List<TeacherOption> teachers = jdbc.query("""
+        return new PedagogyReferenceData(levels, series, subjects);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeacherOption> listTeachers() {
+        return jdbc.query("""
                 SELECT u.id, u.username, u.first_name, u.last_name
                   FROM app_user u
                   JOIN user_role ur ON ur.user_id = u.id
@@ -39,7 +44,6 @@ public class PedagogyCatalogService {
                  ORDER BY u.last_name, u.first_name, u.username
                 """, (rs, n) -> new TeacherOption(rs.getObject("id", UUID.class),
                 rs.getString("username"), rs.getString("first_name"), rs.getString("last_name")));
-        return new PedagogyReferenceData(levels, series, subjects, teachers);
     }
 
     @Transactional(readOnly = true)
