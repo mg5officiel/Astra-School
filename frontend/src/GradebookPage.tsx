@@ -7,8 +7,13 @@ type Period = { id: string; academicYearId: string; code: string; label: string;
 type Assignment = { id: string; schoolClassId: string; className: string; subjectId: string; subjectName: string; teacherUserId: string; teacherName: string; active: boolean };
 type Assessment = { id: string; teacherAssignmentId: string; schoolClassId: string; className: string; subjectName: string; teacherName?: string; schoolPeriodId: string; periodLabel: string; title: string; assessmentType: string; assessmentDate: string; maxScore: number; coefficient: number; status: string };
 type Grade = { enrollmentId: string; studentNumber: string; firstName: string; lastName: string; gradeId: string | null; score: number | null; status: string | null; comment: string | null; enteredAt: string | null; reviewedAt: string | null };
+type Enrollment = { id: string; studentNumber: string; firstName: string; lastName: string; className: string; enrollmentStatus: string };
+type QuarterlySubject = { subjectCode: string; subjectName: string; coefficient: number; classworkAverage: number | null; compositionAverage: number | null; average: number | null; weightedPoints?: number | null; validatedAssessments: number; pendingGrades: number };
+type QuarterlyPreview = { student: { studentNumber: string; firstName: string; lastName: string }; className: string; period: string; gradeScale: number; generalAverage: number | null; subjectsCounted: number; subjectsExpected: number; pendingGrades: number; subjects: QuarterlySubject[]; publishable: boolean; publicationBlockers: string[]; formula: string };
+type AnnualPeriod = { reportCardId: string; code: string; label: string; sequenceNumber: number; average: number; publishedAt: string };
+type AnnualPreview = { student: { studentNumber: string; firstName: string; lastName: string }; className: string; gradeScale: number; generalAverage: number | null; availableTrimesters: AnnualPeriod[]; availableTrimesterCount: number; expectedTrimesterCount: number; yearClosed: boolean; publishable: boolean; formula: string };
 type GradingPolicy = { academicYearId: string; gradeScale: number; roundingScale: number; roundingMode: 'HALF_UP' | 'HALF_EVEN' | 'DOWN'; missingGradePolicy: 'EXCLUDE' | 'BLOCK_PUBLICATION'; minimumSubjectCount: number; classworkWeight: number; compositionWeight: number; configured: boolean };
-type Section = 'periods' | 'assessments' | 'grades' | 'policy';
+type Section = 'periods' | 'assessments' | 'grades' | 'policy' | 'reportCards';
 
 export default function GradebookPage({ token, permissions, yearId, onNotice }: Props) {
   const can = (p: string) => permissions.includes(p);
@@ -21,6 +26,8 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
   const canReviewGrades = can('GRADE_REVIEW');
   const canReadPolicy = can('GRADING_POLICY_READ');
   const canManagePolicy = can('GRADING_POLICY_MANAGE');
+  const canReadReportCards = can('REPORT_CARD_READ') && can('ENROLLMENT_READ');
+  const canPublishReportCards = can('REPORT_CARD_PUBLISH');
   const [section, setSection] = useState<Section>(canReadPeriods ? 'periods' : canReadAssessments ? 'assessments' : canReadGrades ? 'grades' : 'policy');
   const [periods, setPeriods] = useState<Period[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -28,6 +35,13 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
   const [selectedAssessmentId, setSelectedAssessmentId] = useState('');
   const [grades, setGrades] = useState<Grade[]>([]);
   const [policy, setPolicy] = useState<GradingPolicy | null>(null);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState('');
+  const [selectedPeriodId, setSelectedPeriodId] = useState('');
+  const [quarterlyPreview, setQuarterlyPreview] = useState<QuarterlyPreview | null>(null);
+  const [annualPreview, setAnnualPreview] = useState<AnnualPreview | null>(null);
+  const [publishedQuarterId, setPublishedQuarterId] = useState('');
+  const [publishedAnnualId, setPublishedAnnualId] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -43,6 +57,11 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     if (canReadPeriods) jobs.push(api<Period[]>('/pedagogy/periods?academicYearId=' + yearId, token).then(setPeriods));
     if (can('TEACHER_ASSIGNMENT_READ')) jobs.push(api<Assignment[]>('/pedagogy/teacher-assignments?academicYearId=' + yearId, token).then(setAssignments));
     if (canReadPolicy) jobs.push(api<GradingPolicy>('/pedagogy/grading-policy?academicYearId=' + yearId, token).then(setPolicy));
+    if (canReadReportCards) jobs.push(api<Enrollment[]>('/enrollments?academicYearId=' + yearId, token).then(rows => {
+      const active = rows.filter(x => x.enrollmentStatus === 'ACTIVE');
+      setEnrollments(active);
+      setSelectedEnrollmentId(current => active.some(x => x.id === current) ? current : active[0]?.id ?? '');
+    }));
     if (canReadAssessments) jobs.push(api<Assessment[]>('/pedagogy/assessments?academicYearId=' + yearId, token).then(rows => {
       setAssessments(rows);
       setSelectedAssessmentId(current => rows.some(x => x.id === current) ? current : rows[0]?.id ?? '');
@@ -50,7 +69,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     try { await Promise.all(jobs); }
     catch (e) { setError(e instanceof Error ? e.message : 'Impossible de charger le cahier de notes.'); }
     finally { setLoading(false); }
-  }, [token, yearId, canReadPeriods, canReadAssessments, canReadPolicy, permissions]);
+  }, [token, yearId, canReadPeriods, canReadAssessments, canReadPolicy, canReadReportCards, permissions]);
 
   const loadGrades = useCallback(async () => {
     if (!selectedAssessmentId || !canReadGrades) { setGrades([]); return; }
@@ -68,6 +87,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     ...(canReadAssessments ? [{ id: 'assessments' as Section, label: 'Évaluations' }] : []),
     ...(canReadGrades ? [{ id: 'grades' as Section, label: 'Saisie et contrôle des notes' }] : []),
     ...(canReadPolicy ? [{ id: 'policy' as Section, label: 'Règles de notation' }] : []),
+    ...(canReadReportCards ? [{ id: 'reportCards' as Section, label: 'Aperçu des bulletins' }] : []),
   ], [canReadPeriods, canReadAssessments, canReadGrades]);
 
   useEffect(() => { if (!sections.some(x => x.id === section) && sections[0]) setSection(sections[0].id); }, [sections, section]);
@@ -94,6 +114,48 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
       onNotice('Règles de notation enregistrées pour cette année scolaire.');
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement des règles impossible.'); }
+    finally { setSaving(false); }
+  }
+
+  async function loadQuarterlyPreview() {
+    if (!selectedEnrollmentId || !selectedPeriodId) return;
+    setSaving(true); setError(''); setQuarterlyPreview(null); setPublishedQuarterId('');
+    try {
+      const result = await api<QuarterlyPreview>('/pedagogy/report-cards/preview?enrollmentId=' + selectedEnrollmentId + '&schoolPeriodId=' + selectedPeriodId, token);
+      setQuarterlyPreview(result);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Aperçu trimestriel indisponible.'); }
+    finally { setSaving(false); }
+  }
+
+  async function loadAnnualPreview() {
+    if (!selectedEnrollmentId) return;
+    setSaving(true); setError(''); setAnnualPreview(null); setPublishedAnnualId('');
+    try {
+      const result = await api<AnnualPreview>('/pedagogy/report-cards/annual/preview?enrollmentId=' + selectedEnrollmentId, token);
+      setAnnualPreview(result);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Aperçu annuel indisponible.'); }
+    finally { setSaving(false); }
+  }
+
+  async function publishQuarterly() {
+    if (!quarterlyPreview || !selectedEnrollmentId || !selectedPeriodId || !quarterlyPreview.publishable) return;
+    setSaving(true); setError('');
+    try {
+      const result = await api<{ id: string }>('/pedagogy/report-cards/publish?enrollmentId=' + selectedEnrollmentId + '&schoolPeriodId=' + selectedPeriodId, token, { method: 'POST' });
+      setPublishedQuarterId(result.id); onNotice('Bulletin trimestriel publié et figé.');
+      await loadQuarterlyPreview();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Publication trimestrielle refusée.'); }
+    finally { setSaving(false); }
+  }
+
+  async function publishAnnual() {
+    if (!annualPreview || !selectedEnrollmentId || !annualPreview.publishable) return;
+    setSaving(true); setError('');
+    try {
+      const result = await api<{ id: string }>('/pedagogy/report-cards/annual/publish?enrollmentId=' + selectedEnrollmentId, token, { method: 'POST' });
+      setPublishedAnnualId(result.id); onNotice('Bulletin annuel publié et figé.');
+      await loadAnnualPreview();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Publication annuelle refusée.'); }
     finally { setSaving(false); }
   }
 
@@ -228,6 +290,45 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
       </form>}
     </section>}
 
+    {section === 'reportCards' && <section className="gradebook-reporting">
+      <section className="panel reporting-selector">
+        <div className="panel-heading"><div><h3>Prévisualisation des bulletins</h3><p>Choisissez une inscription active puis un trimestre. Les calculs et contrôles proviennent du serveur.</p></div></div>
+        <div className="reporting-controls">
+          <label>Élève / classe<select value={selectedEnrollmentId} onChange={e => { setSelectedEnrollmentId(e.target.value); setQuarterlyPreview(null); setAnnualPreview(null); setPublishedQuarterId(''); setPublishedAnnualId(''); }}><option value="">Choisir un élève</option>{enrollments.map(e => <option key={e.id} value={e.id}>{e.studentNumber} · {e.lastName} {e.firstName} — {e.className}</option>)}</select></label>
+          <label>Trimestre<select value={selectedPeriodId} onChange={e => { setSelectedPeriodId(e.target.value); setQuarterlyPreview(null); setPublishedQuarterId(''); }}><option value="">Choisir un trimestre</option>{periods.filter(p => p.periodType === 'TRIMESTER').map(p => <option key={p.id} value={p.id}>{p.label} · {p.status === 'CLOSED' ? 'Clôturé' : p.status === 'OPEN' ? 'Ouvert' : 'Planifié'}</option>)}</select></label>
+          <div className="reporting-actions"><button className="btn btn-secondary" disabled={!selectedEnrollmentId || !selectedPeriodId || saving} onClick={() => void loadQuarterlyPreview()}>Aperçu trimestriel</button><button className="btn btn-primary" disabled={!selectedEnrollmentId || saving} onClick={() => void loadAnnualPreview()}>Aperçu annuel</button></div>
+        </div>
+        {!enrollments.length && <Empty title="Aucune inscription active" detail="Aucun élève actif n’est inscrit pour cette année scolaire."/>}
+      </section>
+
+      {quarterlyPreview && <section className="panel report-preview">
+        <div className="panel-heading"><div><div className="eyebrow">APERÇU TRIMESTRIEL · NON IMPRIMABLE</div><h3>{quarterlyPreview.student.lastName} {quarterlyPreview.student.firstName}</h3><p>{quarterlyPreview.student.studentNumber} · {quarterlyPreview.className} · {quarterlyPreview.period}</p></div><div className="report-average"><small>Moyenne générale</small><strong>{formatAverage(quarterlyPreview.generalAverage)} / {quarterlyPreview.gradeScale}</strong></div></div>
+        <div className="report-summary-grid"><Summary label="Matières calculées" value={quarterlyPreview.subjectsCounted + ' / ' + quarterlyPreview.subjectsExpected}/><Summary label="Notes en attente" value={String(quarterlyPreview.pendingGrades)}/><Summary label="Statut de publication" value={quarterlyPreview.publishable ? 'Prêt sous réserve de clôture' : 'Bloqué'}/></div>
+        <div className="table-wrap"><table><thead><tr><th>MATIÈRE</th><th>MOY. CLASSE</th><th>COMPOSITION</th><th>COEFFICIENT</th><th>MOYENNE</th><th>POINTS PONDÉRÉS</th><th>NOTES VALIDÉES / EN ATTENTE</th></tr></thead><tbody>
+          {quarterlyPreview.subjects.map(s => <tr key={s.subjectCode}><td><b className="pedagogy-strong">{s.subjectName}</b><small className="table-sub">{s.subjectCode}</small></td><td>{formatAverage(s.classworkAverage)}</td><td>{formatAverage(s.compositionAverage)}</td><td>{s.coefficient}</td><td><b>{formatAverage(s.average)}</b></td><td>{formatAverage(s.weightedPoints)}</td><td>{s.validatedAssessments} / {s.pendingGrades}</td></tr>)}
+        </tbody></table></div>
+        <div className="report-formula"><b>Formule appliquée</b><span>{quarterlyPreview.formula}</span><small>La moyenne générale est pondérée par les coefficients des matières. Les valeurs affichées sont calculées par le backend.</small></div>
+        {!quarterlyPreview.publishable && <div className="alert alert-warning"><CircleAlert size={16}/><div><b>Publication bloquée</b><ul>{quarterlyPreview.publicationBlockers.map((b,i) => <li key={i}>{b}</li>)}</ul></div></div>}
+        {periods.find(p => p.id === selectedPeriodId)?.status !== 'CLOSED' && <div className="alert alert-warning"><CircleAlert size={16}/>Le trimestre doit être clôturé avant la publication.</div>}
+        {publishedQuarterId && <div className="alert alert-success"><ShieldCheck size={16}/>Bulletin publié. Référence : {publishedQuarterId}</div>}
+        {canPublishReportCards && <div className="modal-actions"><button className="btn btn-primary" disabled={saving || !quarterlyPreview.publishable || periods.find(p => p.id === selectedPeriodId)?.status !== 'CLOSED' || !!publishedQuarterId} onClick={() => void publishQuarterly()}>{saving ? <LoaderCircle className="spin" size={15}/> : <Check size={15}/>} Publier le bulletin trimestriel</button></div>}
+        {!canPublishReportCards && <div className="alert alert-info">Consultation seule : votre rôle ne permet pas de publier les bulletins.</div>}
+      </section>}
+
+      {annualPreview && <section className="panel report-preview">
+        <div className="panel-heading"><div><div className="eyebrow">APERÇU ANNUEL · NON IMPRIMABLE</div><h3>{annualPreview.student.lastName} {annualPreview.student.firstName}</h3><p>{annualPreview.student.studentNumber} · {annualPreview.className}</p></div><div className="report-average"><small>Moyenne annuelle</small><strong>{formatAverage(annualPreview.generalAverage)} / {annualPreview.gradeScale}</strong></div></div>
+        <div className="report-summary-grid"><Summary label="Trimestres publiés" value={annualPreview.availableTrimesterCount + ' / ' + annualPreview.expectedTrimesterCount}/><Summary label="Année scolaire" value={annualPreview.yearClosed ? 'Clôturée' : 'En cours'}/><Summary label="Statut de publication" value={annualPreview.publishable ? 'Prêt' : 'Bloqué'}/></div>
+        {!annualPreview.availableTrimesters.length ? <Empty title="Aucun bulletin trimestriel publié" detail="La moyenne annuelle ne peut être calculée sans au moins un bulletin trimestriel publié."/> : <div className="table-wrap"><table><thead><tr><th>TRIMESTRE</th><th>CODE</th><th>MOYENNE PUBLIÉE</th><th>DATE DE PUBLICATION</th></tr></thead><tbody>{annualPreview.availableTrimesters.map(p => <tr key={p.reportCardId}><td>{p.label}</td><td>{p.code}</td><td><b>{formatAverage(p.average)} / {annualPreview.gradeScale}</b></td><td>{p.publishedAt ? new Date(p.publishedAt).toLocaleDateString('fr-FR') : '—'}</td></tr>)}</tbody></table></div>}
+        <div className="report-formula"><b>Formule appliquée</b><span>{annualPreview.formula}</span><small>Les trimestres absents ne sont ni remplacés par zéro ni comptés dans le diviseur.</small></div>
+        {!annualPreview.yearClosed && <div className="alert alert-warning"><CircleAlert size={16}/>Publication annuelle bloquée : l’année scolaire doit être clôturée.</div>}
+        {annualPreview.availableTrimesterCount === 0 && <div className="alert alert-warning"><CircleAlert size={16}/>Publication annuelle bloquée : aucun trimestre publié n’est disponible.</div>}
+        {publishedAnnualId && <div className="alert alert-success"><ShieldCheck size={16}/>Bulletin annuel publié. Référence : {publishedAnnualId}</div>}
+        {canPublishReportCards && <div className="modal-actions"><button className="btn btn-primary" disabled={saving || !annualPreview.publishable || !!publishedAnnualId} onClick={() => void publishAnnual()}>{saving ? <LoaderCircle className="spin" size={15}/> : <Check size={15}/>} Publier le bulletin annuel</button></div>}
+        {!canPublishReportCards && <div className="alert alert-info">Consultation seule : votre rôle ne permet pas de publier les bulletins.</div>}
+      </section>}
+      <div className="rule-note"><ClipboardList size={17}/><span>Cette vue sert au contrôle pédagogique et à la consultation. Elle ne génère aucun PDF, aucune mise en page officielle et aucun document à imprimer.</span></div>
+    </section>}
+
     {section === 'grades' && <section className="panel table-panel">
       <div className="panel-heading panel-heading-wrap"><div><h3>Cahier de notes</h3><p>La Secrétaire et les enseignants saisissent ; le Censeur contrôle et valide.</p></div>
         <div className="heading-actions"><select aria-label="Choisir une évaluation" value={selectedAssessmentId} onChange={e => setSelectedAssessmentId(e.target.value)}><option value="">Choisir une évaluation</option>{assessments.map(a => <option key={a.id} value={a.id}>{a.className} · {a.subjectName} · {a.title}</option>)}</select>
@@ -285,6 +386,8 @@ function Modal({ title, onClose, onSubmit, saving, children }: { title: string; 
   </div>;
 }
 
+function formatAverage(value: number | null | undefined) { return value == null ? '—' : Number(value).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function Summary({ label, value }: { label: string; value: string }) { return <div className="report-summary-item"><small>{label}</small><b>{value}</b></div>; }
 function Empty({ title, detail }: { title: string; detail: string }) {
   return <div className="empty-state"><div className="empty-icon"><ClipboardList size={20}/></div><b>{title}</b><p>{detail}</p></div>;
 }
