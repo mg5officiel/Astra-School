@@ -120,7 +120,7 @@ Un serveur dédié, un routeur/switch et un onduleur sont recommandés. Le front
 
 Définir temporairement `ASTRA_BOOTSTRAP_TOKEN` sur le serveur, puis appeler `POST /api/setup/first-admin` avec l'en-tête `X-Setup-Token` et les champs `username`, `password` (12 caractères minimum), `firstName`, `lastName`, et éventuellement `email` et `phone`. Après la création, retirer le secret `ASTRA_BOOTSTRAP_TOKEN` de l'environnement du serveur. L'endpoint refuse les initialisations ultérieures même si le secret est encore présent.
 
-**État de réalisation :** connexion JWT, initialisation du premier administrateur, gestion des comptes et rôles, changement obligatoire du premier mot de passe et contrôles de permissions sur les routes d'administration sont implémentés. Le renouvellement des jetons, la limitation des tentatives de connexion et la matrice de permissions des rôles métier restent à réaliser/valider.
+**État de réalisation :** connexion JWT, initialisation du premier administrateur, gestion des comptes et rôles, changement obligatoire du premier mot de passe et contrôles de permissions sur les routes d'administration sont implémentés. Le verrouillage temporaire après échecs de connexion est implémenté (5 échecs et 15 minutes par défaut, configurables). Le renouvellement/rotation des jetons reste à réaliser ; les permissions des rôles métier sont installées par migrations et documentées dans la matrice.
 
 
 ## Cloisonnement par année scolaire
