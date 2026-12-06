@@ -241,7 +241,7 @@ export default function App() {
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="sidebar-brand"><div className="brand-icon"><GraduationCap size={23} /></div><div><strong>Astra-School</strong><small>GESTION SCOLAIRE</small></div><button className="icon-button sidebar-close" onClick={() => setMobileNav(false)} aria-label="Fermer le menu"><X size={18} /></button></div>
       <div className="school-switch"><span className="school-avatar">AS</span><div><b>Établissement</b><small>Administration scolaire</small></div><ChevronDown size={15} /></div>
-      {can('STUDENT_READ') && <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav"><button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button></nav></>}
+      {can('STUDENT_READ') && can('ENROLLMENT_READ') && <><div className="nav-caption">ESPACE SCOLAIRE</div><nav className="side-nav"><button className={"nav-item " + (tab === 'students' ? 'active' : '')} onClick={() => { setTab('students'); setMobileNav(false); }}><GraduationCap size={18}/><span>Élèves et inscriptions</span>{tab === 'students' && <span className="nav-active-dot"/>}</button></nav></>}
       <div className="nav-caption">ESPACE FINANCIER</div>
       <nav className="side-nav">
         {tabs.filter(t => t.id === 'overview' ? canReadFinance : t.id === 'charges' ? canReadFinance : t.id === 'payments' ? canReadFinance : canConfigureFees || can('FINANCE_OVERVIEW')).map(item => {
