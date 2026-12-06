@@ -57,7 +57,7 @@ jobs:
       - name: Validate database migrations
         run: |
           set -euo pipefail
-          mapfile -t migrations < <(printf '%s\\n' backend/src/main/resources/db/migration/V*.sql | sort -V)
+          mapfile -t migrations < <(printf '%s\n' backend/src/main/resources/db/migration/V*.sql | sort -V)
           for migration in "${migrations[@]}"; do
             echo "Applying ${migration}"
             psql --set ON_ERROR_STOP=1 --file "${migration}"
