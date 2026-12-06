@@ -9,7 +9,7 @@ Les migrations sont exécutées automatiquement par Flyway au démarrage du back
 - `V3__users_roles_and_audit.sql` : utilisateurs, rôles, permissions, sessions de renouvellement et journal d'audit.
 - `V4__finance_user_references.sql` : rattachement des encaissements, reçus et annulations aux utilisateurs.
 - `V5__case_insensitive_usernames.sql` : unicité des noms d'utilisateur sans distinction majuscules/minuscules.
-- `V6__business_role_permissions.sql` : permissions complémentaires et attribution initiale aux rôles métier.\n- `V7__pedagogical_foundation.sql` : périodes scolaires, affectations enseignants/classes/matières, coefficients, évaluations et notes.
+- `V6__business_role_permissions.sql` : permissions complémentaires et attribution initiale aux rôles métier.\n- `V7__pedagogical_foundation.sql` : périodes scolaires, affectations enseignants/classes/matières, coefficients, évaluations et notes.\n- `V8__pedagogical_integrity_hardening.sql` : non-chevauchement des périodes, stabilité des affectations et protections supplémentaires des évaluations et notes.
 
 Le schéma est conçu pour PostgreSQL 16 ou supérieur.
 
