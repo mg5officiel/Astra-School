@@ -96,8 +96,16 @@ public class ExamController {
             @PathVariable UUID enrollmentId,
             @Valid @RequestBody ExamAttendanceRequest request,
             @AuthenticationPrincipal SchoolUserDetails actor) {
-        exams.markAttendance(sessionId, enrollmentId, request, actor.getId());
+        exams.markAttendance(sessionId, enrollmentId, request, actor.getId(), supervisorOnly(actor));
         return Map.of("message", "Émargement enregistré.");
+    }
+
+    private boolean supervisorOnly(SchoolUserDetails actor) {
+        return actor.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_SURVEILLANT_GENERAL"))
+                && actor.getAuthorities().stream().noneMatch(a ->
+                a.getAuthority().equals("ROLE_ADMINISTRATEUR")
+                        || a.getAuthority().equals("ROLE_CENSEUR"));
     }
 
     private boolean teacherOnly(SchoolUserDetails actor) {
