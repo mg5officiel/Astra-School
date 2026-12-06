@@ -88,9 +88,37 @@ La création d'un compte requiert `username`, `temporaryPassword`, `firstName`, 
 
 Les rôles sont créés par migration : `ADMINISTRATEUR`, `PROMOTEUR`, `PROVISEUR`, `CENSEUR`, `SURVEILLANT_GENERAL`, `ECONOME`, `SECRETAIRE` et `ENSEIGNANT`.
 
-À ce stade, seul `ADMINISTRATEUR` possède toutes les permissions du catalogue. Les autres rôles restent sans permission tant que la matrice d'accès du lycée n'a pas été validée. Ne pas leur attribuer arbitrairement des droits.
+Les permissions des rôles métier sont installées par les migrations V6 et suivantes. La matrice détaillée et les périmètres fonctionnels sont décrits dans `MATRICE-ROLES-PERMISSIONS.md`. Seul `ADMINISTRATEUR` reçoit automatiquement l'intégralité du catalogue ; le Proviseur dispose notamment de la lecture des comptes, de la gestion du calendrier scolaire et de la mise à jour du profil institutionnel.
 
-## 7. Règles de sécurité
+## 7. Profil de l'établissement
+
+Le profil unique de l'établissement est exposé par :
+
+| Méthode | Route | Permission | Fonction |
+|---|---|---|---|
+| GET | `/api/establishment` | `ESTABLISHMENT_READ` | Lire l'identité institutionnelle |
+| PUT | `/api/establishment` | `ESTABLISHMENT_UPDATE` | Enregistrer le profil |
+
+Exemple de corps pour `PUT` :
+
+```json
+{
+  "name": "Lycée privé Exemple",
+  "slogan": "Devise de l'établissement",
+  "logoPath": "/opt/astra-school/uploads/logo.png",
+  "address": "Adresse de l'établissement",
+  "phone": "+223 ...",
+  "email": "contact@exemple.ml",
+  "academyName": "Académie d'Enseignement ...",
+  "capName": "CAP ...",
+  "country": "Mali",
+  "additionalInformation": {}
+}
+```
+
+La table `establishment_profile` est singleton. La mise à jour est auditée. Le champ `logoPath` désigne un chemin local déjà présent sur le serveur ; le téléversement du logo depuis l'interface n'est pas encore disponible.
+
+## 8. Règles de sécurité
 
 - Un nom d'utilisateur est unique sans distinction de casse.
 - Un utilisateur ne peut pas désactiver son propre compte.
