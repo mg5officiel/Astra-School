@@ -93,3 +93,8 @@ Le bulletin annuel n'est publié qu'après clôture de l'année scolaire et cons
 ## Classements et décisions de fin d'année
 
 Les classements sont établis par classe à partir des bulletins annuels publiés uniquement, avec rang partagé en cas d'égalité. Les appréciations sont configurables par le Proviseur. Les propositions de passage, redoublement ou transmission d'une proposition d'exclusion sont soumises à la délibération du conseil de classe et à la validation de la direction. Le système ne prononce pas d'exclusion définitive.
+
+
+## Emplois du temps et organisation des salles
+
+Le Censeur organise les emplois du temps hebdomadaires des classes et les affectations de salles à partir des affectations pédagogiques. Le système doit empêcher qu'une classe, un enseignant ou une salle soit utilisé dans deux cours qui se chevauchent. Les jours planifiables vont du lundi au samedi ; les horaires et salles restent configurables. Les brouillons sont préparés avant publication. Une séance publiée ne se modifie pas silencieusement : elle est annulée avec un motif, puis remplacée par une nouvelle séance. Les enseignants consultent uniquement leurs cours publiés.
