@@ -28,7 +28,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
   const canManagePolicy = can('GRADING_POLICY_MANAGE');
   const canReadReportCards = can('REPORT_CARD_READ') && can('ENROLLMENT_READ');
   const canPublishReportCards = can('REPORT_CARD_PUBLISH');
-  const canViewPedagogicalOverview = canReadPeriods && canReadAssessments && canReadGrades;
+  const canViewPedagogicalOverview = can('GRADE_REVIEW') && canReadPeriods && canReadAssessments && canReadGrades;
   const [section, setSection] = useState<Section>(canViewPedagogicalOverview ? 'overview' : canReadPeriods ? 'periods' : canReadAssessments ? 'assessments' : canReadGrades ? 'grades' : canReadPolicy ? 'policy' : 'reportCards');
   const [periods, setPeriods] = useState<Period[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -90,10 +90,18 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     if (section !== 'overview' || !canViewPedagogicalOverview) return;
     let cancelled = false;
     setOverviewLoading(true); setOverviewError('');
-    Promise.all(assessments.map(async assessment => {
-      const rows = await api<Grade[]>('/pedagogy/assessments/' + assessment.id + '/grades', token);
-      return [assessment.id, rows] as const;
-    })).then(entries => {
+    (async () => {
+      const entries: Array<readonly [string, Grade[]]> = [];
+      for (let index = 0; index < assessments.length; index += 8) {
+        const batch = assessments.slice(index, index + 8);
+        const result = await Promise.all(batch.map(async assessment => {
+          const rows = await api<Grade[]>('/pedagogy/assessments/' + assessment.id + '/grades', token);
+          return [assessment.id, rows] as const;
+        }));
+        entries.push(...result);
+      }
+      return entries;
+    })().then(entries => {
       if (!cancelled) setOverviewGrades(Object.fromEntries(entries));
     }).catch(e => {
       if (!cancelled) setOverviewError(e instanceof Error ? e.message : 'Impossible de charger le tableau de contrôle.');
@@ -280,6 +288,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
         const allRows = assessments.flatMap(a => overviewGrades[a.id] ?? []);
         const total = allRows.length;
         const validated = allRows.filter(g => g.status === 'VALIDATED').length;
+        const entered = allRows.filter(g => g.status === 'ENTERED').length;
         const submitted = allRows.filter(g => g.status === 'SUBMITTED').length;
         const rejected = allRows.filter(g => g.status === 'REJECTED').length;
         const missing = allRows.filter(g => !g.status).length;
@@ -289,6 +298,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
             <Summary label="Évaluations de l’année" value={String(assessments.length)}/>
             <Summary label="Élèves-évaluations suivis" value={String(total)}/>
             <Summary label="Notes validées" value={validated + ' / ' + total}/>
+            <Summary label="Saisies à soumettre" value={String(entered)}/>
             <Summary label="À examiner" value={String(submitted)}/>
             <Summary label="À corriger" value={String(rejected)}/>
             <Summary label="Non saisies" value={String(missing)}/>
