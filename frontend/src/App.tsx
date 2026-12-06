@@ -168,7 +168,7 @@ export default function App() {
       if (canReadFinance) {
         const [chargeList, paymentList, scheduleList] = await Promise.all([
           api<Charge[]>(`/finance/charges${selected ? `?academicYearId=${selected}` : ''}`, session.accessToken),
-          api<Payment[]>('/finance/payments', session.accessToken),
+          api<Payment[]>(`/finance/payments${selected ? `?academicYearId=${selected}` : ''}`, session.accessToken),
           api<FeeSchedule[]>(`/finance/fee-schedules${selected ? `?academicYearId=${selected}` : ''}`, session.accessToken),
         ]);
         setCharges(chargeList); setPayments(paymentList); setSchedules(scheduleList);
@@ -350,7 +350,7 @@ export default function App() {
         </section>}
 
         {tab === 'payments' && <section className="panel table-panel">
-          <div className="panel-heading panel-heading-wrap"><div><h3>Historique des encaissements</h3><p>Chaque paiement confirmé est associé à un reçu numéroté.</p></div><div className="search-box"><Search size={16} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="N° paiement, reçu, mode…" /></div></div>
+          <div className="panel-heading panel-heading-wrap"><div><h3>Historique des encaissements</h3><p>Paiements de l’année scolaire sélectionnée · Chaque paiement confirmé est associé à un reçu numéroté.</p></div><div className="search-box"><Search size={16} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="N° paiement, reçu, mode…" /></div></div>
           <div className="table-wrap"><table><thead><tr><th>RÉFÉRENCE</th><th>DATE</th><th>MODE</th><th>MONTANT</th><th>REÇU</th><th>ÉTAT</th><th>ACTIONS</th></tr></thead><tbody>
             {filteredPayments.map(p => <tr key={p.id}><td><b>{p.payment_number}</b></td><td>{dateLabel(p.paid_at)}</td><td>{paymentMethod(p.payment_method)}</td><td className="amount-strong">{money(p.amount)}</td><td>{p.receipt_number ?? '—'}</td><td><StatusPill status={p.status} /></td><td><div className="row-actions">{p.receipt_id && <button className="icon-action" onClick={() => void openReceipt(p.id)} title="Consulter le reçu"><ReceiptText size={16} /></button>}{canCancelPayment && p.status === 'CONFIRMED' && <button className="icon-action danger-action" onClick={() => setCancelTarget(p)} title="Annuler le paiement"><X size={16} /></button>}</div></td></tr>)}
           </tbody></table>{filteredPayments.length === 0 && <EmptyState title="Aucun paiement trouvé" detail="Les encaissements apparaîtront dans cet historique." />}</div>
