@@ -36,8 +36,9 @@ public class ExamController {
 
     @GetMapping("/sessions/{sessionId}/supervisors")
     @PreAuthorize("hasAuthority('EXAM_READ')")
-    public List<UUID> supervisors(@PathVariable UUID sessionId) {
-        return exams.supervisorIds(sessionId);
+    public List<UUID> supervisors(@PathVariable UUID sessionId,
+            @AuthenticationPrincipal SchoolUserDetails actor) {
+        return exams.supervisorIds(sessionId, teacherOnly(actor) ? actor.getId() : null);
     }
 
     @GetMapping("/sessions/{sessionId}/candidates")
