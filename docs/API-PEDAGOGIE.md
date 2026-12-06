@@ -135,3 +135,46 @@ Corps : `{ "coefficient": 4 }`. Permission : `SUBJECT_COEFFICIENT_MANAGE`.
 Permission : `SUBJECT_COEFFICIENT_MANAGE`.
 
 **Protection de l'historique :** dès qu'une note a été enregistrée dans une évaluation de la matière concernée, le coefficient ne peut plus être modifié ni désactivé. Les coefficients d'une année clôturée sont également immuables. Les changements autorisés sont inscrits dans le journal d'audit.
+
+
+## Évaluations
+
+### Lister les évaluations
+
+`GET /api/pedagogy/assessments?academicYearId={uuid}`
+
+Paramètre facultatif : `schoolClassId`. Permission : `ASSESSMENT_READ`.
+
+Les enseignants ne voient que les évaluations liées à leurs propres affectations. La Secrétaire, le Censeur et l'Administrateur voient le périmètre autorisé par leurs permissions.
+
+### Créer une évaluation
+
+`POST /api/pedagogy/assessments`
+
+Permission : `ASSESSMENT_MANAGE` (Censeur et Administrateur).
+
+```json
+{
+  "teacherAssignmentId": "00000000-0000-0000-0000-000000000000",
+  "schoolPeriodId": "00000000-0000-0000-0000-000000000000",
+  "title": "Devoir de mathématiques n°1",
+  "assessmentType": "DEVOIR",
+  "assessmentDate": "2026-11-12",
+  "maxScore": 20,
+  "coefficient": 1
+}
+```
+
+Types admis : `INTERROGATION`, `DEVOIR`, `COMPOSITION`, `EXAMEN_BLANC`, `AUTRE`. Le barème et le coefficient doivent être strictement positifs. La date doit appartenir à la période choisie et l'affectation doit être active. L'évaluation et l'affectation doivent appartenir à la même année scolaire.
+
+### Ouvrir ou clôturer une évaluation
+
+`PATCH /api/pedagogy/assessments/{id}/status`
+
+Permission : `ASSESSMENT_MANAGE`.
+
+Pour ouvrir : `{ "status": "OPEN" }`. Pour clôturer : `{ "status": "CLOSED" }`.
+
+Cycle autorisé : `DRAFT → OPEN → CLOSED`. L'ouverture exige une affectation active, une période ouverte et une année scolaire ouverte. Une évaluation clôturée n'est pas rouverte par cette route. La saisie des notes sera limitée aux évaluations ouvertes.
+
+Les créations et changements de statut sont inscrits dans le journal d'audit. La validation finale des notes et la publication des bulletins seront traitées dans les prochaines étapes.
