@@ -26,7 +26,7 @@ public class PedagogyCatalogController {
     }
 
     @GetMapping("/references")
-    @PreAuthorize("hasAnyAuthority('CLASS_MANAGE','TEACHER_ASSIGNMENT_READ','SUBJECT_CATALOG_READ')")
+    @PreAuthorize("hasAnyAuthority('CLASS_MANAGE','SUBJECT_CATALOG_READ')")
     public PedagogyReferenceData references() {
         return catalog.references();
     }
@@ -61,7 +61,7 @@ public class PedagogyCatalogController {
     }
 
     @GetMapping("/subjects")
-    @PreAuthorize("hasAnyAuthority('SUBJECT_CATALOG_READ','TEACHER_ASSIGNMENT_READ','SUBJECT_COEFFICIENT_READ')")
+    @PreAuthorize("hasAnyAuthority('SUBJECT_CATALOG_READ','SUBJECT_CATALOG_MANAGE')")
     public List<SubjectOption> subjects() {
         return catalog.listSubjects();
     }
