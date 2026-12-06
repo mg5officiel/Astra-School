@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CircleAlert, ClipboardCheck, LoaderCircle, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { CircleAlert, ClipboardCheck, LoaderCircle, RefreshCw, X } from 'lucide-react';
 import { api } from './lib/api';
 
 type Props = { token: string; permissions: string[]; yearId: string; onNotice: (message: string) => void };
