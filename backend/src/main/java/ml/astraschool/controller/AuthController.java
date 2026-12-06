@@ -2,6 +2,9 @@ package ml.astraschool.controller;
 
 import java.util.List;
 import ml.astraschool.dto.auth.LoginRequest;
+import ml.astraschool.dto.auth.ChangePasswordRequest;
+import ml.astraschool.service.PasswordChangeService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import ml.astraschool.dto.auth.LoginResponse;
 import ml.astraschool.security.JwtService;
 import ml.astraschool.security.SchoolUserDetails;
@@ -22,10 +25,20 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final PasswordChangeService passwordChangeService;
 
-    public AuthController(AuthenticationManager authenticationManager, JwtService jwtService) {
+    public AuthController(AuthenticationManager authenticationManager, JwtService jwtService, PasswordChangeService passwordChangeService) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.passwordChangeService = passwordChangeService;
+    }
+
+    @PostMapping("/change-password")
+    public java.util.Map<String, String> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal SchoolUserDetails user) {
+        passwordChangeService.changePassword(user, request);
+        return java.util.Map.of("message", "Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.");
     }
 
     @PostMapping("/login")
