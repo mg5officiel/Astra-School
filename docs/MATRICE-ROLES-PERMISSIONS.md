@@ -17,11 +17,11 @@ Cette matrice traduit les responsabilités fonctionnelles validées pour un éta
 | Domaine | Promoteur | Proviseur | Censeur | SG | Économe | Secrétaire | Enseignant |
 |---|---|---|---|---|---|---|---|
 | Tableau de bord | Global | Global | Pédagogique | Vie scolaire | Financier | Administratif | Ses classes |
-| Élèves / inscriptions | Lecture | Supervision + gestion | Lecture | Lecture | Lecture | Création et gestion | Lecture limitée |
+| Élèves / inscriptions | Lecture | Supervision + gestion | Lecture | Lecture | Lecture | Création et gestion | Pas d'annuaire global |
 | Classes / séries | Lecture | Supervision | Gestion | Lecture de ses classes | — | Lecture | Lecture de ses classes |
 | Emplois du temps / examens | — | Supervision | Gestion | Consultation utile | — | Appui administratif | Consultation de ses cours |
 | Notes | Lecture des résultats | Supervision | Contrôle / validation | — | — | Saisie | Saisie limitée |
-| Bulletins | Consultation | Validation / publication | Préparation / validation pédagogique | — | — | Édition administrative | Consultation |
+| Bulletins | Consultation | Validation / publication | Préparation / validation pédagogique | — | — | Édition administrative | — (notes de ses affectations uniquement) |
 | Présences / discipline | Indicateurs | Supervision | Consultation | Gestion | — | — | Consultation de ses classes |
 | Paiements / recettes | Lecture globale | Supervision | — | — | Gestion | — | — |
 | Dépenses | Lecture | Validation | — | — | Saisie / gestion | — | — |
@@ -165,3 +165,12 @@ Les notes des compositions et examens blancs restent dans les évaluations exist
 - **Proviseur** : `USER_READ` en lecture seule sur les comptes ; il ne peut ni créer un compte, ni désactiver un utilisateur, ni attribuer des rôles.
 - **Comptes utilisateurs** : création, modification, activation/désactivation et attribution des rôles sont des actions distinctes, protégées par permissions et journalisées. La création impose un mot de passe temporaire et le changement à la première connexion.
 - **Années scolaires** : l'ouverture et la clôture sont des transitions contrôlées par le backend ; une seule année peut être ouverte. Les années clôturées restent consultables.
+
+
+## Périmètre des enseignants — accès aux élèves (V32)
+
+La migration `V32__restrict_teacher_student_directory_access.sql` retire au rôle `ENSEIGNANT` les permissions `STUDENT_READ` et `ENROLLMENT_READ`. Un enseignant ne dispose donc pas de l'annuaire général, des dossiers individuels, des coordonnées des responsables légaux ni de la liste générale des inscriptions.
+
+L'enseignant conserve `TEACHER_ASSIGNMENT_READ`, `ASSESSMENT_READ`, `GRADE_READ` et `GRADE_ENTRY`. Les classes, évaluations, notes et présences consultables par ce rôle restent filtrées par les affectations actives dans les services backend. La saisie des notes demeure limitée à ses propres matières et classes. Les listes nominatives nécessaires à la saisie sont accessibles dans le cahier de notes de l'évaluation affectée.
+
+Les bulletins complets ne sont pas accessibles au rôle `ENSEIGNANT` dans l'API actuelle ; l'interface masque donc l'aperçu des bulletins pour ce rôle. Toute évolution vers une consultation de bulletin par enseignant devra ajouter un filtrage explicite par affectation et être validée fonctionnellement.
