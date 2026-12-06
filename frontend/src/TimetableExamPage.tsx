@@ -50,7 +50,7 @@ export default function TimetableExamPage({ token, permissions, yearId, yearOpen
     if (can('CLASS_MANAGE') || can('ENROLLMENT_READ') || can('TEACHER_ASSIGNMENT_READ')) {
       jobs.push(api<SchoolClass[]>('/pedagogy/classes?academicYearId=' + yearId, token).then(setClasses));
     }
-    if (canReadSchedule || canReadExams) jobs.push(api<Room[]>('/pedagogy/timetable/rooms?activeOnly=false', token).then(setRooms));
+    if (canReadSchedule) jobs.push(api<Room[]>('/pedagogy/timetable/rooms?activeOnly=false', token).then(setRooms));
     if (canReadSchedule && can('TEACHER_ASSIGNMENT_READ')) {
       jobs.push(api<Assignment[]>('/pedagogy/teacher-assignments?academicYearId=' + yearId, token).then(setAssignments));
     }
