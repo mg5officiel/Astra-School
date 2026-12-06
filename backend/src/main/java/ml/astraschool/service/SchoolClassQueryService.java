@@ -38,7 +38,7 @@ public class SchoolClassQueryService {
                 rs.getInt("display_order"),
                 rs.getString("series_code"),
                 rs.getString("series_label"),
-                (Integer) rs.getObject("capacity"),
+                rs.getObject("capacity", Integer.class),
                 rs.getInt("active_count")
         ), academicYearId);
     }
