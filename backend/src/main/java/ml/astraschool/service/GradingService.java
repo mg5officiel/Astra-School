@@ -46,7 +46,7 @@ public class GradingService {
                 defaults.put("gradeScale", new BigDecimal("20.00"));
                 defaults.put("roundingScale", 2);
                 defaults.put("roundingMode", "HALF_UP");
-                defaults.put("missingGradePolicy", "EXCLUDE");
+                defaults.put("missingGradePolicy", "BLOCK_PUBLICATION");
                 defaults.put("minimumSubjectCount", 1);
                 defaults.put("classworkWeight", BigDecimal.ONE);
                 defaults.put("compositionWeight", new BigDecimal("2.00"));
