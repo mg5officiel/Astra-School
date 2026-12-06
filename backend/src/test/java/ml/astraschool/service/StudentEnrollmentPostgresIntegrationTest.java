@@ -9,6 +9,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import javax.sql.DataSource;
 
@@ -531,6 +536,67 @@ class StudentEnrollmentPostgresIntegrationTest {
         assertEquals(1, overview.entries().size());
         assertTrue(overview.entries().get(0).voided());
         assertEquals("Saisie erronée", overview.entries().get(0).voidReason());
+    }
+
+    @Test
+    void concurrentRepeatApprovalsCannotBypassSameLevelLimit() throws Exception {
+        UUID actor = createActor();
+        UUID student = createStudent();
+        UUID firstYear = createYear("CLOSED");
+        UUID secondYear = createYear("CLOSED");
+        UUID firstClass = createClass(firstYear, "10E", null);
+        UUID secondClass = createClass(secondYear, "10E", null);
+        UUID firstEnrollment = createRawEnrollment(
+                student, firstYear, firstClass, "REPEAT-RACE-1-" + token(), actor);
+        UUID secondEnrollment = createRawEnrollment(
+                student, secondYear, secondClass, "REPEAT-RACE-2-" + token(), actor);
+        verifyRepeatHistory(student, actor);
+        UUID firstDecision = createPendingAnnualDecision(firstEnrollment, firstYear, actor, "REPEAT");
+        UUID secondDecision = createPendingAnnualDecision(secondEnrollment, secondYear, actor, "REPEAT");
+        CyclicBarrier start = new CyclicBarrier(2);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> first = executor.submit(
+                    () -> approveRepeatConcurrently(start, firstDecision, actor));
+            Future<Boolean> second = executor.submit(
+                    () -> approveRepeatConcurrently(start, secondDecision, actor));
+
+            boolean firstApproved = first.get(15, TimeUnit.SECONDS);
+            boolean secondApproved = second.get(15, TimeUnit.SECONDS);
+
+            assertTrue(firstApproved ^ secondApproved,
+                    "Une seule décision de redoublement au même niveau peut être approuvée.");
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT count(*)::int FROM annual_student_decision d
+                    JOIN enrollment e ON e.id = d.enrollment_id
+                    JOIN school_class sc ON sc.id = e.school_class_id
+                    WHERE e.student_id = ? AND sc.class_level_id = ?
+                      AND d.proposed_outcome = 'REPEAT' AND d.workflow_status = 'APPROVED'
+                    """, Integer.class, student, firstClassLevelId()));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private boolean approveRepeatConcurrently(CyclicBarrier start, UUID decisionId, UUID actor)
+            throws Exception {
+        start.await(10, TimeUnit.SECONDS);
+        try {
+            transactions.execute(status -> {
+                annualDecisionService.review(decisionId,
+                        new AnnualDecisionReviewRequest("APPROVED", "Contrôle de concurrence"), actor);
+                return null;
+            });
+            return true;
+        } catch (ResponseStatusException ex) {
+            if (ex.getStatusCode().value() == 409) return false;
+            throw ex;
+        }
+    }
+
+    private UUID firstClassLevelId() {
+        return jdbc.queryForObject("SELECT id FROM class_level WHERE code = '10E'", UUID.class);
     }
 
     @Test
