@@ -47,6 +47,19 @@ public class PedagogyCatalogService {
     }
 
     @Transactional(readOnly = true)
+    public List<TeacherOption> listExamSupervisors() {
+        return jdbc.query("""
+                SELECT DISTINCT u.id, u.username, u.first_name, u.last_name
+                  FROM app_user u
+                  JOIN user_role ur ON ur.user_id = u.id
+                  JOIN app_role r ON r.id = ur.role_id
+                 WHERE u.is_enabled = TRUE AND r.code IN ('ENSEIGNANT', 'SURVEILLANT_GENERAL')
+                 ORDER BY u.last_name, u.first_name, u.username
+                """, (rs, n) -> new TeacherOption(rs.getObject("id", UUID.class),
+                rs.getString("username"), rs.getString("first_name"), rs.getString("last_name")));
+    }
+
+    @Transactional(readOnly = true)
     public List<SubjectOption> listSubjects() {
         return jdbc.query("""
                 SELECT id, code, name FROM subject WHERE is_active = TRUE ORDER BY name, code
