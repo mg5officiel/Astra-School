@@ -131,7 +131,7 @@ public class ExamService {
                     "Désignez au moins un surveillant et évitez les doublons.");
         }
         AssessmentContext assessment = assessment(request.assessmentId());
-        if (!List.of("COMPOSITION", "EXAMEN_BLANC").contains(assessment.type())) {
+        if (!ExamRules.isPlanifiableType(assessment.type())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Seules les compositions et les examens blancs peuvent être planifiés.");
         }
@@ -143,6 +143,15 @@ public class ExamService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "L'évaluation doit être en brouillon ou ouverte pour être planifiée.");
         }
+        Long activeCandidates = jdbc.queryForObject("""
+                SELECT count(*) FROM enrollment
+                 WHERE school_class_id = ? AND academic_year_id = ? AND status = 'ACTIVE'
+                """, Long.class, assessment.schoolClassId(), assessment.academicYearId());
+        if (activeCandidates == null || activeCandidates == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Aucun élève actif n'est inscrit dans cette classe pour constituer la liste des candidats.");
+        }
+
         try {
             UUID sessionId = jdbc.queryForObject("""
                     INSERT INTO exam_session(
@@ -186,7 +195,7 @@ public class ExamService {
             throw conflict("Seule une épreuve en brouillon peut être modifiée.");
         }
         AssessmentContext assessment = assessment(request.assessmentId());
-        if (!List.of("COMPOSITION", "EXAMEN_BLANC").contains(assessment.type())
+        if (!ExamRules.isPlanifiableType(assessment.type())
                 || !List.of("DRAFT", "OPEN").contains(assessment.assessmentStatus())
                 || "CLOSED".equals(assessment.yearStatus()) || "CLOSED".equals(assessment.periodStatus())) {
             throw conflict("L'évaluation ne peut pas être utilisée pour cette planification.");
@@ -266,7 +275,7 @@ public class ExamService {
     public void markAttendance(UUID sessionId, UUID enrollmentId,
                                ExamAttendanceRequest request, UUID actorId) {
         String status = request.status().trim().toUpperCase(java.util.Locale.ROOT);
-        if (!List.of("PRESENT", "ABSENT", "LATE", "EXCUSED").contains(status)) {
+        if (!ExamRules.isAttendanceStatus(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Statut admis : PRESENT, ABSENT, LATE ou EXCUSED.");
         }
@@ -361,7 +370,7 @@ public class ExamService {
     }
 
     private void validateTimeRange(LocalTime start, LocalTime end) {
-        if (start == null || end == null || !end.isAfter(start)) {
+        if (!ExamRules.hasValidTimeRange(start, end)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "L'heure de fin doit être postérieure à l'heure de début.");
         }
