@@ -29,7 +29,8 @@ public class AnnualDecisionService {
                        cl.label AS class_level_label, p.pass_threshold, p.repeat_minimum,
                        p.appreciation_very_good, p.appreciation_good,
                        p.appreciation_fairly_good, p.appreciation_passable,
-                       p.appreciation_weak, p.updated_at
+                       p.appreciation_weak, p.max_total_repeats,
+                       p.max_repeats_same_level, p.updated_at
                   FROM annual_decision_policy p
                   JOIN class_level cl ON cl.id = p.class_level_id
                  WHERE p.academic_year_id = ? AND p.class_level_id = ?
@@ -50,6 +51,8 @@ public class AnnualDecisionService {
             result.put("appreciationFairlyGood", rs.getBigDecimal("appreciation_fairly_good"));
             result.put("appreciationPassable", rs.getBigDecimal("appreciation_passable"));
             result.put("appreciationWeak", rs.getBigDecimal("appreciation_weak"));
+            result.put("maxTotalRepeats", rs.getInt("max_total_repeats"));
+            result.put("maxRepeatsSameLevel", rs.getInt("max_repeats_same_level"));
             result.put("updatedAt", rs.getObject("updated_at", java.time.OffsetDateTime.class));
             return result;
         }, academicYearId, classLevelId);
@@ -63,9 +66,12 @@ public class AnnualDecisionService {
                 || request.appreciationGood().compareTo(request.appreciationVeryGood()) >= 0
                 || request.appreciationFairlyGood().compareTo(request.appreciationGood()) >= 0
                 || request.appreciationPassable().compareTo(request.appreciationFairlyGood()) >= 0
-                || request.appreciationWeak().compareTo(request.appreciationPassable()) >= 0) {
+                || request.appreciationWeak().compareTo(request.appreciationPassable()) >= 0
+                || request.maxTotalRepeats() < 0 || request.maxTotalRepeats() > 10
+                || request.maxRepeatsSameLevel() < 0
+                || request.maxRepeatsSameLevel() > request.maxTotalRepeats()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Les seuils doivent être cohérents et les appréciations strictement décroissantes sur 20.");
+                    "Les seuils doivent être cohérents, les appréciations strictement décroissantes sur 20 et les limites de redoublement comprises entre 0 et 10.");
         }
 
         String yearStatus = jdbc.query("""
@@ -102,8 +108,9 @@ public class AnnualDecisionService {
                 INSERT INTO annual_decision_policy (
                     academic_year_id, class_level_id, pass_threshold, repeat_minimum,
                     appreciation_very_good, appreciation_good, appreciation_fairly_good,
-                    appreciation_passable, appreciation_weak, updated_by, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
+                    appreciation_passable, appreciation_weak, max_total_repeats,
+                    max_repeats_same_level, updated_by, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
                 ON CONFLICT (academic_year_id, class_level_id) DO UPDATE SET
                     pass_threshold = EXCLUDED.pass_threshold,
                     repeat_minimum = EXCLUDED.repeat_minimum,
@@ -112,14 +119,19 @@ public class AnnualDecisionService {
                     appreciation_fairly_good = EXCLUDED.appreciation_fairly_good,
                     appreciation_passable = EXCLUDED.appreciation_passable,
                     appreciation_weak = EXCLUDED.appreciation_weak,
+                    max_total_repeats = EXCLUDED.max_total_repeats,
+                    max_repeats_same_level = EXCLUDED.max_repeats_same_level,
                     updated_by = EXCLUDED.updated_by,
                     updated_at = now()
                 """, request.academicYearId(), request.classLevelId(), request.passThreshold(),
                 request.repeatMinimum(), request.appreciationVeryGood(), request.appreciationGood(),
                 request.appreciationFairlyGood(), request.appreciationPassable(),
-                request.appreciationWeak(), actorId);
+                request.appreciationWeak(), request.maxTotalRepeats(),
+                request.maxRepeatsSameLevel(), actorId);
         audit(actorId, "ANNUAL_DECISION_POLICY_UPDATED", request.academicYearId(),
-                "classLevel=" + request.classLevelId());
+                "classLevel=" + request.classLevelId()
+                        + ", maxTotalRepeats=" + request.maxTotalRepeats()
+                        + ", maxRepeatsSameLevel=" + request.maxRepeatsSameLevel());
     }
 
     @Transactional(readOnly = true)
@@ -280,12 +292,22 @@ public class AnnualDecisionService {
 
     @Transactional
     public void review(UUID decisionId, AnnualDecisionReviewRequest request, UUID actorId) {
-        String outcome = jdbc.query("""
-                SELECT proposed_outcome FROM annual_student_decision WHERE id = ? FOR UPDATE
-                """, rs -> rs.next() ? rs.getString(1) : null, decisionId);
-        if (outcome == null) {
+        ReviewContext reviewContext = jdbc.query("""
+                SELECT d.proposed_outcome, d.workflow_status, e.student_id,
+                       e.academic_year_id, sc.class_level_id
+                  FROM annual_student_decision d
+                  JOIN enrollment e ON e.id = d.enrollment_id
+                  JOIN school_class sc ON sc.id = e.school_class_id
+                 WHERE d.id = ? FOR UPDATE OF d
+                """, rs -> rs.next() ? new ReviewContext(
+                    rs.getString("proposed_outcome"), rs.getString("workflow_status"),
+                    rs.getObject("student_id", UUID.class),
+                    rs.getObject("academic_year_id", UUID.class),
+                    rs.getObject("class_level_id", UUID.class)) : null, decisionId);
+        if (reviewContext == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposition de décision introuvable.");
         }
+        String outcome = reviewContext.outcome();
         String status = request.status().trim().toUpperCase();
         if (!List.of("APPROVED", "REJECTED", "SUBMITTED_TO_AUTHORITY").contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut de validation non reconnu.");
@@ -306,6 +328,52 @@ public class AnnualDecisionService {
         if ("PENDING_COUNCIL".equals(outcome) && !"REJECTED".equals(status)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Le conseil doit d'abord enregistrer une décision explicite avant toute approbation ou transmission.");
+        }
+
+        if ("REPEAT".equals(outcome) && "APPROVED".equals(status)) {
+            // Serialize repeat approvals for a student to prevent concurrent decisions
+            // from bypassing the configured historical limits.
+            jdbc.queryForObject("SELECT id FROM student WHERE id = ? FOR UPDATE",
+                    UUID.class, reviewContext.studentId());
+            Map<String, Object> policy = jdbc.query("""
+                    SELECT max_total_repeats, max_repeats_same_level
+                      FROM annual_decision_policy
+                     WHERE academic_year_id = ? AND class_level_id = ?
+                    """, rs -> {
+                if (!rs.next()) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Le paramétrage des limites de redoublement est introuvable.");
+                }
+                return Map.of("maxTotal", rs.getInt("max_total_repeats"),
+                        "maxSameLevel", rs.getInt("max_repeats_same_level"));
+            }, reviewContext.academicYearId(), reviewContext.classLevelId());
+
+            Integer previousTotal = jdbc.queryForObject("""
+                    SELECT count(*)::int
+                      FROM annual_student_decision d
+                      JOIN enrollment e ON e.id = d.enrollment_id
+                     WHERE e.student_id = ? AND d.proposed_outcome = 'REPEAT'
+                       AND d.workflow_status = 'APPROVED' AND d.id <> ?
+                    """, Integer.class, reviewContext.studentId(), decisionId);
+            Integer previousSameLevel = jdbc.queryForObject("""
+                    SELECT count(*)::int
+                      FROM annual_student_decision d
+                      JOIN enrollment e ON e.id = d.enrollment_id
+                      JOIN school_class sc ON sc.id = e.school_class_id
+                     WHERE e.student_id = ? AND sc.class_level_id = ?
+                       AND d.proposed_outcome = 'REPEAT'
+                       AND d.workflow_status = 'APPROVED' AND d.id <> ?
+                    """, Integer.class, reviewContext.studentId(),
+                    reviewContext.classLevelId(), decisionId);
+
+            if (previousTotal >= (Integer) policy.get("maxTotal")) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "La limite de redoublements autorisée pour cet élève est déjà atteinte. Vérifiez son dossier et le paramétrage de l'année.");
+            }
+            if (previousSameLevel >= (Integer) policy.get("maxSameLevel")) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Un redoublement supplémentaire dans ce même niveau dépasserait la limite configurée (risque de triplement).");
+            }
         }
 
         int updated = jdbc.update("""
@@ -367,6 +435,9 @@ public class AnnualDecisionService {
                 VALUES (?, ?, 'ANNUAL_STUDENT_DECISION', ?, jsonb_build_object('detail', ?))
                 """, actorId, action, entityId.toString(), detail);
     }
+
+    private record ReviewContext(String outcome, String workflowStatus, UUID studentId,
+                                 UUID academicYearId, UUID classLevelId) {}
 
     private record DecisionContext(
             UUID academicYearId, UUID schoolClassId, String className, String classLevelCode,
