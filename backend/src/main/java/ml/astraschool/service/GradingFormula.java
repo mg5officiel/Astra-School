@@ -23,6 +23,17 @@ public final class GradingFormula {
                 .divide(totalWeight, scale, roundingMode);
     }
 
+    public static BigDecimal weightedGeneralAverage(
+            BigDecimal weightedTotal,
+            BigDecimal coefficientTotal,
+            int scale,
+            RoundingMode roundingMode) {
+        Objects.requireNonNull(weightedTotal, "Le total pondéré est obligatoire.");
+        Objects.requireNonNull(coefficientTotal, "Le total des coefficients est obligatoire.");
+        if (coefficientTotal.signum() <= 0) return null;
+        return weightedTotal.divide(coefficientTotal, scale, roundingMode);
+    }
+
     public static BigDecimal annualAverage(
             List<BigDecimal> availableTrimesterAverages,
             int scale,
