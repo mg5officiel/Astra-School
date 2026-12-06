@@ -149,3 +149,8 @@ Le bulletin annuel utilise les seuls bulletins trimestriels publiés disponibles
 ## Emplois du temps hebdomadaires
 
 Le module d'emploi du temps s'appuie sur les affectations pédagogiques existantes : une séance référence une affectation active, ce qui garantit la cohérence entre enseignant, matière, classe et année scolaire. Les salles sont gérées dans un référentiel dédié. Les créneaux hebdomadaires couvrent du lundi au samedi et possèdent un cycle brouillon / publié / annulé. Les conflits de classe, d'enseignant et de salle sont contrôlés en base, y compris lors d'écritures concurrentes. Les séances publiées sont immuables et leur annulation est motivée et auditée.
+
+
+## Organisation des compositions et examens blancs
+
+Le module d'examens réutilise les évaluations pédagogiques de type `COMPOSITION` et `EXAMEN_BLANC`. Une séance d'examen ajoute la salle, les heures, les surveillants et une liste de candidats issue des inscriptions actives de la classe. Les contrôles de capacité et de chevauchement sont effectués en base : classe, salle et surveillant. Le Surveillant général réalise l'émargement des séances auxquelles il est affecté ; les notes restent gérées par le workflow pédagogique de saisie et validation existant.
