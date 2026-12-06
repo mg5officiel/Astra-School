@@ -127,7 +127,7 @@ export default function App() {
   const canCancelPayment = can('PAYMENT_CANCEL');
   const canConfigureFees = can('FEE_CONFIGURE');
   const canViewPedagogy = can('CLASS_MANAGE') || can('ENROLLMENT_READ') || can('TEACHER_ASSIGNMENT_READ') || can('SUBJECT_CATALOG_READ') || can('SUBJECT_COEFFICIENT_READ');
-  const canViewGradebook = can('ACADEMIC_PERIOD_READ') || can('ASSESSMENT_READ') || can('GRADE_READ');
+  const canViewGradebook = can('ACADEMIC_PERIOD_READ') || can('ASSESSMENT_READ') || can('GRADE_READ') || can('GRADING_POLICY_READ');
 
   const loadData = useCallback(async () => {
     if (!session) return;
