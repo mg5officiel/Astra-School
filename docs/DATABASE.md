@@ -8,6 +8,7 @@ Les migrations sont exécutées automatiquement par Flyway au démarrage du back
 - `V2__finance_and_payments.sql` : types de frais, barèmes, charges individuelles, paiements, affectations, reçus et annulations.
 - `V3__users_roles_and_audit.sql` : utilisateurs, rôles, permissions, sessions de renouvellement et journal d'audit.
 - `V4__finance_user_references.sql` : rattachement des encaissements, reçus et annulations aux utilisateurs.
+- `V5__case_insensitive_usernames.sql` : unicité des noms d'utilisateur sans distinction majuscules/minuscules.
 
 Le schéma est conçu pour PostgreSQL 16 ou supérieur.
 
