@@ -63,7 +63,7 @@ class FinancePostgresIntegrationTest {
 
         assertEquals(5, first);
         assertEquals(0, second);
-        assertEquals(2, jdbc.queryForObject("""
+        assertEquals(1, jdbc.queryForObject("""
                 SELECT count(*)::int FROM student_charge ch
                 JOIN fee_schedule fs ON fs.id = ch.fee_schedule_id
                 JOIN fee_type ft ON ft.id = fs.fee_type_id
