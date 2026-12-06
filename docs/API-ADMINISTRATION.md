@@ -125,3 +125,14 @@ La table `establishment_profile` est singleton. La mise à jour est auditée. Le
 - Le dernier administrateur actif ne peut pas être désactivé ni perdre son rôle.
 - Les changements de compte, de rôles et de mot de passe sont journalisés.
 - Les permissions sont relues en base à chaque requête authentifiée.
+
+
+## 9. Protection contre les tentatives de connexion
+
+Après un nombre configurable d'échecs de mot de passe, le compte est temporairement verrouillé. Les valeurs par défaut sont cinq échecs et quinze minutes de verrouillage.
+
+Variables de configuration :
+- `LOGIN_MAX_FAILED_ATTEMPTS` : seuil d'échecs (défaut : `5`).
+- `LOGIN_LOCK_MINUTES` : durée du verrouillage en minutes (défaut : `15`).
+
+Les tentatives ayant conduit à un verrouillage sont inscrites dans le journal d'audit. Une connexion réussie remet le compteur à zéro. Les comptes désactivés ou déjà verrouillés ne voient pas leur compteur prolongé par de nouvelles requêtes de connexion.
