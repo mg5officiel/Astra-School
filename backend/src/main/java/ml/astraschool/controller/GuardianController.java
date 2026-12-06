@@ -49,12 +49,12 @@ public class GuardianController {
         return Map.of("message", "Lien avec le responsable mis à jour.");
     }
 
-    @PutMapping("/../../guardians/{guardianId}")
+    @PutMapping("/{guardianId}/profile")
     @PreAuthorize("hasAuthority('STUDENT_UPDATE')")
-    public Map<String, String> updateGuardian(@PathVariable UUID guardianId,
+    public Map<String, String> updateGuardian(@PathVariable UUID studentId, @PathVariable UUID guardianId,
             @Valid @RequestBody GuardianUpdateRequest request,
             @AuthenticationPrincipal SchoolUserDetails actor) {
-        service.updateGuardian(guardianId, request, actor.getId());
+        service.updateGuardian(studentId, guardianId, request, actor.getId());
         return Map.of("message", "Coordonnées du responsable légal mises à jour.");
     }
 
