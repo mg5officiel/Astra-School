@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, dateLabel } from './lib/api';
 import { Check, CircleAlert, ClipboardCheck, LoaderCircle, Plus, RefreshCw, ShieldAlert, X } from 'lucide-react';
 
-type Props = { token: string; permissions: string[]; yearId: string; onNotice: (message: string) => void };
+type Props = { token: string; permissions: string[]; yearId: string; yearOpen: boolean; onNotice: (message: string) => void };
 type SchoolClass = { id: string; name: string; classLevelCode: string; classLevelLabel: string; seriesLabel: string | null };
 type AttendanceRow = {
   id: string | null; enrollmentId: string; studentNumber: string; firstName: string; lastName: string;
@@ -32,7 +32,7 @@ const emptyDraft = (row?: AttendanceRow): AttendanceDraft => ({
   justified: row?.justified ?? false, justification: row?.justification ?? '',
 });
 
-export default function AttendancePage({ token, permissions, yearId, onNotice }: Props) {
+export default function AttendancePage({ token, permissions, yearId, yearOpen, onNotice }: Props) {
   const can = (p: string) => permissions.includes(p);
   const canReadAttendance = can('ATTENDANCE_READ');
   const canManageAttendance = can('ATTENDANCE_MANAGE');
@@ -51,6 +51,8 @@ export default function AttendancePage({ token, permissions, yearId, onNotice }:
   const [error, setError] = useState('');
   const [showIncidentForm, setShowIncidentForm] = useState(false);
   const [incidentSaving, setIncidentSaving] = useState(false);
+  const [incidentType, setIncidentType] = useState('WARNING');
+  const [guardianNotified, setGuardianNotified] = useState(false);
 
   const loadClasses = useCallback(async () => {
     if (!yearId) { setClasses([]); setClassId(''); return; }
@@ -158,6 +160,7 @@ export default function AttendancePage({ token, permissions, yearId, onNotice }:
       <label>Classe<select value={classId} onChange={e => setClassId(e.target.value)}><option value="">Choisir une classe</option>{classes.map(item => <option key={item.id} value={item.id}>{item.name} · {item.classLevelLabel}{item.seriesLabel ? ' · ' + item.seriesLabel : ''}</option>)}</select></label>
       {canReadAttendance && <><label>Date<input type="date" value={date} onChange={e => setDate(e.target.value)}/></label><label>Séance<select value={session} onChange={e => setSession(e.target.value)}><option value="MORNING">Matin</option><option value="AFTERNOON">Après-midi</option></select></label></>}
     </section>
+    {!yearOpen && <div className="alert alert-info">Année scolaire clôturée : consultation autorisée, mais aucune nouvelle présence ou mesure disciplinaire ne peut être enregistrée.</div>}
     {loading && <div className="loading-line"><LoaderCircle className="spin" size={16}/> Chargement de la vie scolaire…</div>}
     {canReadAttendance && <section className="panel table-panel">
       <div className="panel-heading"><div><h3>Registre des présences</h3><p>{dateLabel(date)} · {session === 'MORNING' ? 'Matin' : 'Après-midi'} · Une saisie par élève</p></div></div>
@@ -174,12 +177,12 @@ export default function AttendancePage({ token, permissions, yearId, onNotice }:
           <td><select value={draft.status} disabled={!canManageAttendance} onChange={e => setDrafts(current => ({ ...current, [row.enrollmentId]: { ...draft, status: e.target.value, lateMinutes: e.target.value === 'LATE' ? draft.lateMinutes : '', justified: e.target.value === 'ABSENT' || e.target.value === 'LATE' ? draft.justified : false, justification: e.target.value === 'ABSENT' || e.target.value === 'LATE' ? draft.justification : '' } }))}><option value="">Non renseigné</option><option value="PRESENT">Présent</option><option value="ABSENT">Absent</option><option value="LATE">En retard</option></select></td>
           <td><input type="number" min="1" max="600" value={draft.lateMinutes} disabled={!canManageAttendance || draft.status !== 'LATE'} onChange={e => setDrafts(current => ({ ...current, [row.enrollmentId]: { ...draft, lateMinutes: e.target.value } }))}/></td>
           <td>{(draft.status === 'ABSENT' || draft.status === 'LATE') && canManageAttendance ? <div className="attendance-justification"><label className="check-label"><input type="checkbox" checked={draft.justified} onChange={e => setDrafts(current => ({ ...current, [row.enrollmentId]: { ...draft, justified: e.target.checked } }))}/> Justifié</label>{draft.justified && <input value={draft.justification} onChange={e => setDrafts(current => ({ ...current, [row.enrollmentId]: { ...draft, justification: e.target.value } }))} placeholder="Motif de justification"/>}</div> : <span>{row.justified ? row.justification : '—'}</span>}</td>
-          <td>{canManageAttendance ? <button className="btn btn-small btn-primary" disabled={savingId === row.enrollmentId || !draft.status || (draft.status === 'LATE' && Number(draft.lateMinutes) <= 0) || (draft.justified && !draft.justification.trim())} onClick={() => void saveAttendance(row)}>{savingId === row.enrollmentId ? <LoaderCircle className="spin" size={14}/> : <Check size={14}/>} Enregistrer</button> : <span className={`status-pill ${row.status === 'PRESENT' ? 'status-success' : row.status === 'ABSENT' ? 'status-danger' : row.status === 'LATE' ? 'status-warning' : 'status-neutral'}`}>{statusLabel(row.status)}</span>}</td>
+          <td>{canManageAttendance ? <button className="btn btn-small btn-primary" disabled={!yearOpen || savingId === row.enrollmentId || !draft.status || (draft.status === 'LATE' && Number(draft.lateMinutes) <= 0) || (draft.justified && !draft.justification.trim())} onClick={() => void saveAttendance(row)}>{savingId === row.enrollmentId ? <LoaderCircle className="spin" size={14}/> : <Check size={14}/>} Enregistrer</button> : <span className={`status-pill ${row.status === 'PRESENT' ? 'status-success' : row.status === 'ABSENT' ? 'status-danger' : row.status === 'LATE' ? 'status-warning' : 'status-neutral'}`}>{statusLabel(row.status)}</span>}</td>
         </tr>; })}
       </tbody></table></div>}
     </section>}
     {canReadDiscipline && <section className="panel table-panel">
-      <div className="panel-heading panel-heading-wrap"><div><h3>Incidents et suivi disciplinaire</h3><p>Les mesures restent humaines et ne sont jamais générées automatiquement à partir des absences.</p></div>{canManageDiscipline && <button className="btn btn-primary" onClick={() => setShowIncidentForm(true)} disabled={!rows.length}><Plus size={15}/> Consigner un incident</button>}</div>
+      <div className="panel-heading panel-heading-wrap"><div><h3>Incidents et suivi disciplinaire</h3><p>Les mesures restent humaines et ne sont jamais générées automatiquement à partir des absences.</p></div>{canManageDiscipline && <button className="btn btn-primary" onClick={() => { setIncidentType('WARNING'); setGuardianNotified(false); setShowIncidentForm(true); }} disabled={!yearOpen || !rows.length}><Plus size={15}/> Consigner un incident</button>}</div>
       {!incidents.length && !loading ? <div className="empty-state"><ShieldAlert size={24}/><b>Aucun incident consigné</b><span>Les incidents de cette classe apparaîtront ici.</span></div> :
       <div className="table-wrap"><table><thead><tr><th>DATE</th><th>ÉLÈVE</th><th>TYPE</th><th>DESCRIPTION / MESURE</th><th>ÉTAT</th><th>ACTION</th></tr></thead><tbody>
         {incidents.map(item => <tr key={item.id}><td>{dateLabel(item.incidentDate)}</td><td><b>{item.lastName} {item.firstName}</b><small className="table-sub">{item.studentNumber}</small></td><td>{incidentLabel(item.incidentType)}{item.startDate && <small className="table-sub">{dateLabel(item.startDate)} au {dateLabel(item.endDate)}</small>}</td><td>{item.description}<small className="table-sub">{item.measureTaken ?? 'Aucune mesure précisée'}</small></td><td><span className={`status-pill ${item.status === 'REVIEWED' ? 'status-success' : item.status === 'CANCELLED' ? 'status-neutral' : 'status-warning'}`}>{item.status === 'RECORDED' ? 'À examiner' : item.status === 'REVIEWED' ? 'Examiné' : 'Annulé'}</span></td><td><div className="row-actions">{canReviewDiscipline && item.status === 'RECORDED' && <><button className="btn btn-small btn-primary" disabled={savingId === item.id} onClick={() => void reviewIncident(item, 'REVIEWED')}>Examiner</button><button className="btn btn-small btn-secondary" disabled={savingId === item.id} onClick={() => void reviewIncident(item, 'CANCELLED')}>Annuler</button></>}</div></td></tr>)}
@@ -189,12 +192,12 @@ export default function AttendancePage({ token, permissions, yearId, onNotice }:
       <div className="modal-head"><div><span className="eyebrow">VIE SCOLAIRE</span><h2>Consigner un incident</h2></div><button type="button" className="icon-button" onClick={() => setShowIncidentForm(false)}><X size={18}/></button></div>
       <label>Élève<select name="enrollmentId" required><option value="">Choisir un élève</option>{rows.map(row => <option key={row.enrollmentId} value={row.enrollmentId}>{row.lastName} {row.firstName} · {row.studentNumber}</option>)}</select></label>
       <label>Date de l’incident<input name="incidentDate" type="date" defaultValue={date} required/></label>
-      <label>Type<select name="incidentType"><option value="OBSERVATION">Observation</option><option value="WARNING">Avertissement</option><option value="TEMPORARY_EXCLUSION">Exclusion temporaire</option><option value="OTHER">Autre</option></select></label>
+      <label>Type<select name="incidentType" value={incidentType} onChange={e => setIncidentType(e.target.value)}><option value="OBSERVATION">Observation</option><option value="WARNING">Avertissement</option><option value="TEMPORARY_EXCLUSION">Exclusion temporaire</option><option value="OTHER">Autre</option></select></label>
       <label>Description factuelle<textarea name="description" required minLength={3} maxLength={4000}/></label>
       <label>Mesure prise (facultatif)<textarea name="measureTaken" maxLength={2000}/></label>
-      <div className="form-grid"><label>Date de début<input name="startDate" type="date"/></label><label>Date de fin<input name="endDate" type="date"/></label></div>
-      <label className="check-label"><input type="checkbox" name="guardianNotified"/> Responsable légal informé</label>
-      <label>Mode / contenu de l’information au responsable<input name="guardianNotificationNote" maxLength={1000}/></label>
+      <div className="form-grid"><label>Date de début<input name="startDate" type="date" required={incidentType === 'TEMPORARY_EXCLUSION'}/></label><label>Date de fin<input name="endDate" type="date" required={incidentType === 'TEMPORARY_EXCLUSION'}/></label></div>
+      <label className="check-label"><input type="checkbox" name="guardianNotified" checked={guardianNotified} onChange={e => setGuardianNotified(e.target.checked)}/> Responsable légal informé</label>
+      <label>Mode / contenu de l’information au responsable<input name="guardianNotificationNote" maxLength={1000} required={guardianNotified}/></label>
       <div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={() => setShowIncidentForm(false)}>Annuler</button><button className="btn btn-primary" disabled={incidentSaving}>{incidentSaving ? <LoaderCircle className="spin" size={16}/> : <Check size={16}/>} Enregistrer</button></div>
     </form></div>}
   </section>;
