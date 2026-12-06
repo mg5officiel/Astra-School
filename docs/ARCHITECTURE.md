@@ -110,6 +110,8 @@ Un serveur dédié, un routeur/switch et un onduleur sont recommandés. Le front
 - Le premier compte reçoit uniquement le rôle `ADMINISTRATEUR`. Aucun mot de passe ni secret par défaut n'est fourni par le dépôt ou les migrations.
 - Les comptes créés par l'administrateur reçoivent un mot de passe temporaire et doivent le changer avant d'accéder aux autres routes.
 - Les opérations de gestion des utilisateurs sont protégées par permissions : `USER_READ`, `USER_CREATE`, `USER_UPDATE`, `USER_DISABLE` et `ROLE_ASSIGN`.
+- Les rôles métier et leurs attributions initiales sont décrits dans `docs/MATRICE-ROLES-PERMISSIONS.md` et installés par la migration V6.
+- Les droits d'un enseignant doivent être limités côté service aux classes et matières qui lui sont affectées ; une permission générale ne suffit pas.
 - Le dernier administrateur actif ne peut pas être désactivé ni perdre son rôle. Un administrateur ne peut pas désactiver son propre compte.
 - Les créations, modifications, désactivations, réactivations, changements de rôles et changements de mot de passe sont inscrits dans `audit_log`.
 - Le compte et ses permissions sont rechargés depuis PostgreSQL à chaque requête JWT afin que les désactivations et changements de permissions prennent effet immédiatement.
@@ -119,3 +121,8 @@ Un serveur dédié, un routeur/switch et un onduleur sont recommandés. Le front
 Définir temporairement `ASTRA_BOOTSTRAP_TOKEN` sur le serveur, puis appeler `POST /api/setup/first-admin` avec l'en-tête `X-Setup-Token` et les champs `username`, `password` (12 caractères minimum), `firstName`, `lastName`, et éventuellement `email` et `phone`. Après la création, retirer le secret `ASTRA_BOOTSTRAP_TOKEN` de l'environnement du serveur. L'endpoint refuse les initialisations ultérieures même si le secret est encore présent.
 
 **État de réalisation :** connexion JWT, initialisation du premier administrateur, gestion des comptes et rôles, changement obligatoire du premier mot de passe et contrôles de permissions sur les routes d'administration sont implémentés. Le renouvellement des jetons, la limitation des tentatives de connexion et la matrice de permissions des rôles métier restent à réaliser/valider.
+
+
+## Cloisonnement par année scolaire
+
+Les classes sont rattachées à une année scolaire et les inscriptions relient chaque élève à sa classe pour une année donnée. Les données annuelles (notes, présences, emplois du temps, examens et opérations financières) doivent conserver cette clé de rattachement, directement ou via une relation annuelle vérifiable. Une clôture d'année doit rendre l'historique non modifiable par les opérations ordinaires, sans empêcher sa consultation autorisée. Les tables des notes, présences, emplois du temps, examens, dépenses et paie restent à développer ; leur modèle devra respecter cette règle dès leur création.
