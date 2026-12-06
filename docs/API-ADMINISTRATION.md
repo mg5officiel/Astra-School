@@ -1,0 +1,99 @@
+# API — initialisation et administration des utilisateurs
+
+Toutes les routes sont servies par l'API Spring Boot. Les exemples utilisent `http://localhost:8080` ; remplacer cette adresse par celle du serveur local de l'établissement.
+
+## 1. Variables d'environnement
+
+Configurer sur le serveur, sans les commiter dans Git :
+
+- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` : connexion PostgreSQL.
+- `JWT_SECRET` : clé Base64 générée aléatoirement, représentant au moins 32 octets après décodage.
+- `ASTRA_BOOTSTRAP_TOKEN` : secret temporaire pour l'initialisation du premier administrateur.
+
+## 2. Initialiser le premier administrateur
+
+L'endpoint n'est utilisable que si aucun compte n'existe. Il faut fournir le secret temporaire dans `X-Setup-Token`.
+
+```http
+POST /api/setup/first-admin
+Content-Type: application/json
+X-Setup-Token: <SECRET_TEMPORAIRE>
+```
+
+```json
+{
+  "username": "admin",
+  "password": "<MOT_DE_PASSE_FORT_DE_12_CARACTERES_MINIMUM>",
+  "firstName": "Administrateur",
+  "lastName": "Astra-School",
+  "email": "admin@exemple.ml",
+  "phone": ""
+}
+```
+
+Après la création, retirer `ASTRA_BOOTSTRAP_TOKEN` de l'environnement du serveur. L'endpoint refusera toute nouvelle initialisation même si le secret est conservé.
+
+## 3. Se connecter
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+```
+
+```json
+{
+  "username": "admin",
+  "password": "<MOT_DE_PASSE>"
+}
+```
+
+La réponse fournit un jeton JWT. Le transmettre ensuite dans l'en-tête `Authorization: Bearer <accessToken>`.
+
+## 4. Changer le mot de passe
+
+Tout compte créé par un administrateur doit changer son mot de passe avant d'accéder aux autres routes.
+
+```http
+POST /api/auth/change-password
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "currentPassword": "<MOT_DE_PASSE_TEMPORAIRE>",
+  "newPassword": "<NOUVEAU_MOT_DE_PASSE_FORT>"
+}
+```
+
+Après le changement, se reconnecter avec le nouveau mot de passe.
+
+## 5. Routes d'administration
+
+Toutes les routes ci-dessous exigent un JWT et la permission indiquée.
+
+| Méthode | Route | Permission | Fonction |
+|---|---|---|---|
+| GET | `/api/admin/users` | `USER_READ` | Lister les utilisateurs |
+| POST | `/api/admin/users` | `USER_CREATE` | Créer un utilisateur |
+| PATCH | `/api/admin/users/{id}` | `USER_UPDATE` | Modifier le profil |
+| POST | `/api/admin/users/{id}/disable` | `USER_DISABLE` | Désactiver |
+| POST | `/api/admin/users/{id}/enable` | `USER_UPDATE` | Réactiver |
+| PUT | `/api/admin/users/{id}/roles` | `ROLE_ASSIGN` | Remplacer les rôles |
+| GET | `/api/admin/roles` | `USER_READ` | Lister les rôles |
+
+La création d'un compte requiert `username`, `temporaryPassword`, `firstName`, `lastName` et une liste `roles`. Le mot de passe temporaire doit comporter au moins 12 caractères et au maximum 72 octets en UTF-8.
+
+## 6. Rôles disponibles
+
+Les rôles sont créés par migration : `ADMINISTRATEUR`, `PROMOTEUR`, `PROVISEUR`, `CENSEUR`, `SURVEILLANT_GENERAL`, `ECONOME`, `SECRETAIRE` et `ENSEIGNANT`.
+
+À ce stade, seul `ADMINISTRATEUR` possède toutes les permissions du catalogue. Les autres rôles restent sans permission tant que la matrice d'accès du lycée n'a pas été validée. Ne pas leur attribuer arbitrairement des droits.
+
+## 7. Règles de sécurité
+
+- Un nom d'utilisateur est unique sans distinction de casse.
+- Un utilisateur ne peut pas désactiver son propre compte.
+- Le dernier administrateur actif ne peut pas être désactivé ni perdre son rôle.
+- Les changements de compte, de rôles et de mot de passe sont journalisés.
+- Les permissions sont relues en base à chaque requête authentifiée.
