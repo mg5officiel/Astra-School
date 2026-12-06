@@ -4,6 +4,85 @@ Base URL locale : `/api`
 
 Toutes les routes ci-dessous nécessitent un JWT Bearer valide. Les permissions sont contrôlées côté serveur avec Spring Security.
 
+
+## Classes, matières et référentiels pédagogiques
+
+### Charger les référentiels
+
+`GET /api/pedagogy/references`
+
+Permissions : `CLASS_MANAGE`, `TEACHER_ASSIGNMENT_READ` ou `SUBJECT_CATALOG_READ`.
+
+Retourne les niveaux configurés, les séries actives, les matières actives et les comptes enseignants actifs. Les comptes enseignants sont ceux qui portent le rôle `ENSEIGNANT`.
+
+### Consulter les classes d'une année
+
+`GET /api/pedagogy/classes?academicYearId={uuid}`
+
+Permissions : `CLASS_MANAGE`, `ENROLLMENT_READ` ou `TEACHER_ASSIGNMENT_READ`.
+
+Les classes sont triées par niveau, série puis nom. La réponse indique la capacité et le nombre d'inscriptions actives.
+
+### Créer une classe
+
+`POST /api/pedagogy/classes`
+
+Permission : `CLASS_MANAGE` (Proviseur, Censeur, Administrateur).
+
+```json
+{
+  "academicYearId": "00000000-0000-0000-0000-000000000000",
+  "classLevelId": "00000000-0000-0000-0000-000000000000",
+  "seriesId": null,
+  "name": "10e A",
+  "capacity": 45
+}
+```
+
+La classe ne peut être créée que dans une année ouverte. Le niveau doit exister et la série, si renseignée, doit être active. L'identité d'une classe est unique par année, niveau, série et nom.
+
+### Désactiver une classe
+
+`POST /api/pedagogy/classes/{id}/deactivate`
+
+Permission : `CLASS_MANAGE`.
+
+Une classe contenant des inscriptions actives ou des affectations pédagogiques actives ne peut pas être désactivée. Les données historiques sont conservées.
+
+### Consulter le catalogue des matières
+
+`GET /api/pedagogy/subjects`
+
+Permissions : `SUBJECT_CATALOG_READ`, `TEACHER_ASSIGNMENT_READ` ou `SUBJECT_COEFFICIENT_READ`.
+
+### Créer ou modifier une matière
+
+`POST /api/pedagogy/subjects` et `PATCH /api/pedagogy/subjects/{id}`
+
+Permission : `SUBJECT_CATALOG_MANAGE` (Censeur et Administrateur).
+
+```json
+{ "code": "MATH", "name": "Mathématiques" }
+```
+
+Le code est normalisé en majuscules et doit être unique.
+
+### Désactiver une matière
+
+`POST /api/pedagogy/subjects/{id}/deactivate`
+
+Permission : `SUBJECT_CATALOG_MANAGE`.
+
+Une matière utilisée par une affectation active ou un coefficient actif ne peut pas être désactivée.
+
+### Annuaire des enseignants
+
+`GET /api/pedagogy/teachers`
+
+Permission : `TEACHER_ASSIGNMENT_READ`.
+
+Retourne uniquement les comptes actifs possédant le rôle `ENSEIGNANT`, avec les informations minimales nécessaires à une affectation.
+
 ## Périodes scolaires
 
 ### Lister les périodes
