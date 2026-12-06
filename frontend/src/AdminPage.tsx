@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Building2, CalendarDays, Check, CircleAlert, LoaderCircle, Plus, RefreshCw, Save, Shield, UserCog, UserPlus, X } from 'lucide-react';
+import { Building2, CalendarDays, Check, CircleAlert, LoaderCircle, Plus, RefreshCw, Save, UserCog, UserPlus, X } from 'lucide-react';
 import { api, dateLabel, type AcademicYear } from './lib/api';
 
 type Props = { token: string; permissions: string[]; onNotice: (message: string) => void };
