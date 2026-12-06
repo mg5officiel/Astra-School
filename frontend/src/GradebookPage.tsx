@@ -7,7 +7,8 @@ type Period = { id: string; academicYearId: string; code: string; label: string;
 type Assignment = { id: string; schoolClassId: string; className: string; subjectId: string; subjectName: string; teacherUserId: string; teacherName: string; active: boolean };
 type Assessment = { id: string; teacherAssignmentId: string; schoolClassId: string; className: string; subjectName: string; teacherName?: string; schoolPeriodId: string; periodLabel: string; title: string; assessmentType: string; assessmentDate: string; maxScore: number; coefficient: number; status: string };
 type Grade = { enrollmentId: string; studentNumber: string; firstName: string; lastName: string; gradeId: string | null; score: number | null; status: string | null; comment: string | null; enteredAt: string | null; reviewedAt: string | null };
-type Section = 'periods' | 'assessments' | 'grades';
+type GradingPolicy = { academicYearId: string; gradeScale: number; roundingScale: number; roundingMode: 'HALF_UP' | 'HALF_EVEN' | 'DOWN'; missingGradePolicy: 'EXCLUDE' | 'BLOCK_PUBLICATION'; minimumSubjectCount: number; classworkWeight: number; compositionWeight: number; configured: boolean };
+type Section = 'periods' | 'assessments' | 'grades' | 'policy';
 
 export default function GradebookPage({ token, permissions, yearId, onNotice }: Props) {
   const can = (p: string) => permissions.includes(p);
@@ -18,12 +19,15 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
   const canReadGrades = can('GRADE_READ');
   const canEnterGrades = can('GRADE_ENTRY');
   const canReviewGrades = can('GRADE_REVIEW');
-  const [section, setSection] = useState<Section>(canReadPeriods ? 'periods' : 'assessments');
+  const canReadPolicy = can('GRADING_POLICY_READ');
+  const canManagePolicy = can('GRADING_POLICY_MANAGE');
+  const [section, setSection] = useState<Section>(canReadPeriods ? 'periods' : canReadAssessments ? 'assessments' : canReadGrades ? 'grades' : 'policy');
   const [periods, setPeriods] = useState<Period[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState('');
   const [grades, setGrades] = useState<Grade[]>([]);
+  const [policy, setPolicy] = useState<GradingPolicy | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -38,6 +42,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     const jobs: Promise<unknown>[] = [];
     if (canReadPeriods) jobs.push(api<Period[]>('/pedagogy/periods?academicYearId=' + yearId, token).then(setPeriods));
     if (can('TEACHER_ASSIGNMENT_READ')) jobs.push(api<Assignment[]>('/pedagogy/teacher-assignments?academicYearId=' + yearId, token).then(setAssignments));
+    if (canReadPolicy) jobs.push(api<GradingPolicy>('/pedagogy/grading-policy?academicYearId=' + yearId, token).then(setPolicy));
     if (canReadAssessments) jobs.push(api<Assessment[]>('/pedagogy/assessments?academicYearId=' + yearId, token).then(rows => {
       setAssessments(rows);
       setSelectedAssessmentId(current => rows.some(x => x.id === current) ? current : rows[0]?.id ?? '');
@@ -45,7 +50,7 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     try { await Promise.all(jobs); }
     catch (e) { setError(e instanceof Error ? e.message : 'Impossible de charger le cahier de notes.'); }
     finally { setLoading(false); }
-  }, [token, yearId, canReadPeriods, canReadAssessments, permissions]);
+  }, [token, yearId, canReadPeriods, canReadAssessments, canReadPolicy, permissions]);
 
   const loadGrades = useCallback(async () => {
     if (!selectedAssessmentId || !canReadGrades) { setGrades([]); return; }
@@ -62,9 +67,34 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
     ...(canReadPeriods ? [{ id: 'periods' as Section, label: 'Périodes scolaires' }] : []),
     ...(canReadAssessments ? [{ id: 'assessments' as Section, label: 'Évaluations' }] : []),
     ...(canReadGrades ? [{ id: 'grades' as Section, label: 'Saisie et contrôle des notes' }] : []),
+    ...(canReadPolicy ? [{ id: 'policy' as Section, label: 'Règles de notation' }] : []),
   ], [canReadPeriods, canReadAssessments, canReadGrades]);
 
   useEffect(() => { if (!sections.some(x => x.id === section) && sections[0]) setSection(sections[0].id); }, [sections, section]);
+
+  async function savePolicy(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!policy || !canManagePolicy) return;
+    setSaving(true); setError('');
+    const form = new FormData(event.currentTarget);
+    const payload = {
+      academicYearId: yearId,
+      gradeScale: Number(form.get('gradeScale')),
+      roundingScale: Number(form.get('roundingScale')),
+      roundingMode: String(form.get('roundingMode')),
+      missingGradePolicy: String(form.get('missingGradePolicy')),
+      minimumSubjectCount: Number(form.get('minimumSubjectCount')),
+      classworkWeight: Number(form.get('classworkWeight')),
+      compositionWeight: Number(form.get('compositionWeight')),
+    };
+    try {
+      await api('/pedagogy/grading-policy', token, { method: 'PUT', body: JSON.stringify(payload) });
+      setPolicy({ ...payload, configured: true });
+      onNotice('Règles de notation enregistrées pour cette année scolaire.');
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement des règles impossible.'); }
+    finally { setSaving(false); }
+  }
 
   async function createPeriod(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError('');
@@ -174,6 +204,27 @@ export default function GradebookPage({ token, permissions, yearId, onNotice }: 
         {assessments.map(a => <tr key={a.id}><td>{a.assessmentDate}</td><td><b className="pedagogy-strong">{a.className}</b><small className="table-sub">{a.subjectName}</small></td><td>{a.title}</td><td>{assessmentType(a.assessmentType)}</td><td>{a.maxScore}</td><td>{a.periodLabel}</td><td><Pill status={a.status}/></td>
           {canManageAssessments && <td><div className="row-actions">{a.status === 'DRAFT' && <button className="btn btn-primary btn-small" onClick={() => void changeAssessment(a, 'OPEN')}>Ouvrir</button>}{a.status === 'OPEN' && <button className="btn btn-danger btn-small" onClick={() => void changeAssessment(a, 'CLOSED')}>Clôturer</button>}</div></td>}</tr>)}
       </tbody></table></div>}
+    </section>}
+
+    {section === 'policy' && <section className="panel grading-policy-panel">
+      <div className="panel-heading"><div><h3>Paramètres de calcul des moyennes</h3><p>Ces règles s’appliquent à l’année scolaire sélectionnée et sont figées dès la première publication d’un bulletin.</p></div></div>
+      {!policy && loading ? <div className="loading-line"><LoaderCircle className="spin" size={16}/> Chargement des règles…</div> :
+      !policy ? <Empty title="Règles indisponibles" detail="Impossible de charger les paramètres de notation de cette année."/> :
+      <form className="grading-policy-form" onSubmit={savePolicy}>
+        <div className="rule-note"><ClipboardList size={17}/><span>Les valeurs initiales sont des paramètres de départ. Le Proviseur doit vérifier et configurer les règles applicables à l’établissement avant toute publication.</span></div>
+        <div className="form-grid-two">
+          <label>Barème général<input name="gradeScale" type="number" min="0.01" step="0.01" required defaultValue={policy.gradeScale}/><small>Exemple : 20 pour une notation sur 20.</small></label>
+          <label>Nombre minimal de matières<input name="minimumSubjectCount" type="number" min="1" max="100" step="1" required defaultValue={policy.minimumSubjectCount}/><small>Seuil exigé pour calculer la moyenne générale.</small></label>
+          <label>Poids du travail de classe<input name="classworkWeight" type="number" min="0.01" step="0.01" required defaultValue={policy.classworkWeight}/></label>
+          <label>Poids de la composition<input name="compositionWeight" type="number" min="0.01" step="0.01" required defaultValue={policy.compositionWeight}/></label>
+          <label>Décimales à conserver<select name="roundingScale" defaultValue={policy.roundingScale}><option value="0">0 décimale</option><option value="1">1 décimale</option><option value="2">2 décimales</option><option value="3">3 décimales</option><option value="4">4 décimales</option></select></label>
+          <label>Mode d’arrondi<select name="roundingMode" defaultValue={policy.roundingMode}><option value="HALF_UP">Au plus proche (demi vers le haut)</option><option value="HALF_EVEN">Au plus proche (demi pair)</option><option value="DOWN">Troncature</option></select></label>
+          <label>Notes manquantes<select name="missingGradePolicy" defaultValue={policy.missingGradePolicy}><option value="BLOCK_PUBLICATION">Bloquer la publication</option><option value="EXCLUDE">Exclure les notes manquantes du calcul</option></select></label>
+        </div>
+        <div className="rule-note"><ShieldCheck size={17}/><span>Après la publication d’un bulletin, ou après la clôture de l’année, le serveur interdit toute modification de ces paramètres. Les bulletins publiés conservent leur propre instantané.</span></div>
+        {canManagePolicy ? <div className="modal-actions"><button className="btn btn-primary" disabled={saving || !yearId}>{saving ? <LoaderCircle className="spin" size={15}/> : <Check size={15}/>} Enregistrer les règles</button></div> :
+          <div className="alert alert-info">Consultation seule : votre rôle ne permet pas de modifier les règles de notation.</div>}
+      </form>}
     </section>}
 
     {section === 'grades' && <section className="panel table-panel">
