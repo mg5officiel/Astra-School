@@ -94,6 +94,7 @@ export default function AdminPage({ token, permissions, onNotice }: Props) {
   async function createUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget); setSaving(true); setError('');
     const selectedRoles = data.getAll('roles').map(String);
+    if (!selectedRoles.length) { setError('Attribuez au moins un rôle au nouveau compte.'); return; }
     try {
       await api('/admin/users', token, { method: 'POST', body: JSON.stringify({
         username: data.get('username'), temporaryPassword: data.get('temporaryPassword'),
@@ -144,11 +145,11 @@ export default function AdminPage({ token, permissions, onNotice }: Props) {
     {section === 'establishment' && canReadProfile && <section className="panel admin-panel">
       <div className="panel-heading"><div><h3>Identité de l’établissement</h3><p>Ces informations serviront aux futurs documents officiels et à leur en-tête.</p></div><span className="status-pill status-info">Établissement unique</span></div>
       <form className="admin-form" onSubmit={saveProfile}>
-        <div className="form-grid"><label>Nom officiel<input name="name" required maxLength={180} defaultValue={profile.name}/></label><label>Devise / slogan<input name="slogan" maxLength={220} defaultValue={profile.slogan ?? ''}/></label></div>
-        <label>Chemin local du logo (sur le serveur)<input name="logoPath" maxLength={500} defaultValue={profile.logoPath ?? ''} placeholder="/opt/astra-school/uploads/logo.png"/><small>Le téléversement sécurisé du fichier logo sera ajouté avec la gestion des fichiers locaux.</small></label>
-        <label>Adresse de l’établissement<textarea name="address" rows={2} maxLength={4000} defaultValue={profile.address ?? ''}/></label>
-        <div className="form-grid"><label>Téléphone<input name="phone" maxLength={40} defaultValue={profile.phone ?? ''}/></label><label>Adresse e-mail<input name="email" type="email" maxLength={180} defaultValue={profile.email ?? ''}/></label></div>
-        <div className="form-grid"><label>Académie d’Enseignement<input name="academyName" maxLength={180} defaultValue={profile.academyName ?? ''}/></label><label>CAP<input name="capName" maxLength={180} defaultValue={profile.capName ?? ''}/></label></div>
+        <div className="form-grid"><label>Nom officiel<input name="name" required maxLength={180} value={(profile.name ?? '')} onChange={e => setProfile(current => ({ ...current, name: e.target.value }))}/></label><label>Devise / slogan<input name="slogan" maxLength={220} value={(profile.slogan ?? '')} onChange={e => setProfile(current => ({ ...current, slogan: e.target.value }))}/></label></div>
+        <label>Chemin local du logo (sur le serveur)<input name="logoPath" maxLength={500} value={(profile.logoPath ?? '')} onChange={e => setProfile(current => ({ ...current, logoPath: e.target.value }))} placeholder="/opt/astra-school/uploads/logo.png"/><small>Le téléversement sécurisé du fichier logo sera ajouté avec la gestion des fichiers locaux.</small></label>
+        <label>Adresse de l’établissement<textarea name="address" rows={2} maxLength={4000} value={(profile.address ?? '')} onChange={e => setProfile(current => ({ ...current, address: e.target.value }))}/></label>
+        <div className="form-grid"><label>Téléphone<input name="phone" maxLength={40} value={(profile.phone ?? '')} onChange={e => setProfile(current => ({ ...current, phone: e.target.value }))}/></label><label>Adresse e-mail<input name="email" type="email" maxLength={180} value={(profile.email ?? '')} onChange={e => setProfile(current => ({ ...current, email: e.target.value }))}/></label></div>
+        <div className="form-grid"><label>Académie d’Enseignement<input name="academyName" maxLength={180} value={(profile.academyName ?? '')} onChange={e => setProfile(current => ({ ...current, academyName: e.target.value }))}/></label><label>CAP<input name="capName" maxLength={180} value={(profile.capName ?? '')} onChange={e => setProfile(current => ({ ...current, capName: e.target.value }))}/></label></div>
         <label>Pays<input name="country" required maxLength={100} defaultValue={profile.country || 'Mali'}/></label>
         {canUpdateProfile && <div className="modal-actions"><button className="btn btn-primary" disabled={saving}>{saving ? <LoaderCircle className="spin" size={15}/> : <Save size={15}/>} Enregistrer le profil</button></div>}
         {!canUpdateProfile && <p className="form-help">Vous disposez d’un accès en lecture seule à ces informations.</p>}
