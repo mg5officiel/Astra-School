@@ -165,6 +165,19 @@ Le fichier .dump est créé dans backups. Copier régulièrement ces sauvegardes
 
 Conserver une copie chiffrée de .env dans un coffre séparé : sans la clé JWT et le mot de passe de base, la reprise peut être compromise. Ne pas placer .env en clair dans le dossier backups.
 
+
+
+### Restaurer une sauvegarde (opération destructive)
+
+La restauration remplace les données actuelles. Vérifier le fichier et faire une sauvegarde de l'état actuel avant de continuer :
+
+~~~powershell
+.\\scripts\\Backup-AstraSchool.ps1
+.\\scripts\\Restore-AstraSchool.ps1 -BackupFile .\\backups\\astra-school-20261207-120000.dump
+~~~
+
+Le script demande de saisir RESTORE, arrête temporairement le backend et le redémarre après la restauration. Remplacer le nom du fichier par celui de la sauvegarde réelle. Ne jamais restaurer une archive inconnue ou provenant d'une autre version sans procédure de migration adaptée.
+
 ## 9. Démarrage quotidien et redémarrage Windows
 
 - Configurer Docker Desktop pour démarrer avec la session Windows dédiée.
