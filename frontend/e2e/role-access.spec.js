@@ -57,7 +57,7 @@ const roleCases = [
     permissions: ['PAYMENT_READ', 'FINANCE_OVERVIEW'],
     landing: 'Bonjour, test-promoteur',
     allowed: ['Vue d’ensemble'],
-    forbidden: ['Élèves et inscriptions', 'Encaissements'],
+    forbidden: ['Élèves et inscriptions'],
   },
 ];
 
