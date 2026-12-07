@@ -49,7 +49,8 @@ Le serveur de l'établissement héberge l'API, PostgreSQL et l'interface web. Le
 - [Architecture technique](docs/ARCHITECTURE.md)
 - [Modèle de données](docs/DATABASE.md)
 - [Matrice des rôles et permissions](docs/MATRICE-ROLES-PERMISSIONS.md)
-- [Déploiement hors ligne](docs/DEPLOIEMENT-HORS-LIGNE.md)
+- [Déploiement hors ligne — Windows 10/11](docs/DEPLOIEMENT-WINDOWS-10-11.md)
+- [Déploiement hors ligne — guide générique](docs/DEPLOIEMENT-HORS-LIGNE.md)
 - [API d'administration](docs/API-ADMINISTRATION.md)
 - [API des années scolaires](docs/API-ANNEES-SCOLAIRES.md)
 
