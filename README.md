@@ -65,4 +65,4 @@ Pour une installation hors ligne, il faut d'abord construire les images sur une 
 
 ## État du projet
 
-La branche \`feature/fondations-astra-school\` contient les fondations backend et les interfaces métier principales. Les workflows CI backend et frontend vérifient les migrations, la compilation, les tests backend et le build/type-check frontend. Le déploiement sur le matériel réel, les tests de recette avec les utilisateurs du lycée, la procédure de sauvegarde/restauration en conditions réelles et le module documentaire restent à valider ou à réaliser.
+La branche \`feature/fondations-astra-school\` contient les fondations backend et les interfaces métier principales. Les workflows CI servent à vérifier la compilation et la préparation technique des livrables. La recette fonctionnelle avec les utilisateurs de l'établissement reste une étape de mise en service, distincte du développement. Le déploiement sur le matériel réel, les tests de recette avec les utilisateurs du lycée, la procédure de sauvegarde/restauration en conditions réelles et le module documentaire restent à valider ou à réaliser.
