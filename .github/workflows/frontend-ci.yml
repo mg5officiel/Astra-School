@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  build-and-e2e:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -37,3 +37,7 @@ jobs:
         run: npm install
       - name: Type-check and build
         run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser acceptance tests
+        run: npm run test:e2e
