@@ -20,7 +20,7 @@ function New-RandomHex([int]$Bytes) {
     $buffer = New-Object byte[] $Bytes
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try { $rng.GetBytes($buffer) } finally { $rng.Dispose() }
-    return ([Convert]::ToHexString($buffer).ToLowerInvariant())
+    return ([BitConverter]::ToString($buffer).Replace('-', '').ToLowerInvariant())
 }
 
 function New-RandomBase64([int]$Bytes) {
