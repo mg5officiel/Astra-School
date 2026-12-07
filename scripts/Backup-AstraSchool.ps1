@@ -21,20 +21,18 @@ try {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $file = Join-Path $destination "astra-school-$stamp.dump"
 
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = 'docker'
-    @('exec','astra-school-db','pg_dump','-U',$dbUser,'-d',$dbName,'-Fc') | ForEach-Object { [void]$psi.ArgumentList.Add($_) }
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $process = [System.Diagnostics.Process]::Start($psi)
-    try {
-        $stream = [System.IO.File]::Create($file)
-        try { $process.StandardOutput.BaseStream.CopyTo($stream) } finally { $stream.Dispose() }
-        $stderr = $process.StandardError.ReadToEnd()
-        $process.WaitForExit()
-        if ($process.ExitCode -ne 0) { Remove-Item $file -Force -ErrorAction SilentlyContinue; throw "pg_dump a échoué : $stderr" }
-    } finally { $process.Dispose() }
+    # cmd.exe redirige le flux binaire sans conversion en texte PowerShell.
+    $escapedFile = $file.Replace('"', '""')
+    $command = 'docker exec astra-school-db pg_dump -U ' + $dbUser + ' -d ' + $dbName + ' -Fc > "' + $escapedFile + '"'
+    & $env:ComSpec /d /s /c $command
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item $file -Force -ErrorAction SilentlyContinue
+        throw "pg_dump a échoué (code $LASTEXITCODE). Consultez les journaux Docker."
+    }
+    if ((Get-Item $file).Length -eq 0) {
+        Remove-Item $file -Force
+        throw 'La sauvegarde générée est vide.'
+    }
 
     Write-Host "Sauvegarde créée : $file" -ForegroundColor Green
     Write-Warning "Copiez cette sauvegarde sur un support distinct et sécurisé."
