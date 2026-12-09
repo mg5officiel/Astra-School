@@ -1,0 +1,32 @@
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+**/application-local.yml
+**/application-local.yaml
+
+# Java / Maven
+**/target/
+*.class
+*.jar
+*.war
+.mvn/wrapper/maven-wrapper.jar
+
+# Node
+**/node_modules/
+**/dist/
+**/.vite/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Données locales
+data/
+storage/
+backups/
+logs/
+*.log

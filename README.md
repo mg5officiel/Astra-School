@@ -1,96 +1,69 @@
 # Astra-School
 
-Application web de gestion scolaire conçue pour les lycées maliens.
+Application de gestion scolaire conçue pour **un seul établissement privé d'enseignement secondaire général au Mali**, avec fonctionnement sans Internet sur le réseau local de l'établissement.
 
-## Objectif
+## Objectifs et règles confirmées
 
-Fournir aux établissements un outil simple pour gérer les élèves, les classes, les présences, les notes, les paiements et les accès des utilisateurs. La première version privilégie les fonctionnalités essentielles et une architecture facile à maintenir.
+Astra-School centralise les dossiers et inscriptions des élèves, l'organisation pédagogique, les notes, les résultats annuels, la vie scolaire, les emplois du temps, les compositions/examens blancs et les opérations financières.
+
+Règles financières :
+| Frais | Élève régulier | Élève non régulier |
+|---|---|---|
+| Scolarité | Non applicable | Applicable |
+| Tenue scolaire | Applicable | Applicable |
+| Masse de garantie | Applicable | Applicable |
+
+L'inscription initiale ordinaire se fait en 10e année. Les années suivantes relèvent de la progression annuelle ou du redoublement ; le dossier et le matricule de l'élève sont conservés.
 
 ## Stack technique
 
-- **Backend :** Java, Spring Boot, Spring Security, API REST
-- **Frontend :** React, TypeScript, Vite, Tailwind CSS, Lucide React
-- **Base de données :** PostgreSQL
-- **Authentification :** JWT
-- **Architecture :** monolithe modulaire
+- **Backend :** Java 21, Spring Boot 3.5, Spring Security, API REST.
+- **Frontend :** React 18, TypeScript, Vite, Tailwind CSS, Lucide React.
+- **Base de données :** PostgreSQL 16.
+- **Migrations :** Flyway.
+- **Déploiement :** Docker Compose, Nginx et serveur local sur le LAN.
 
-## Périmètre fonctionnel initial
+## Fonctionnalités présentes sur la branche de fondations
 
-1. Authentification et gestion des utilisateurs
-2. Gestion des élèves et de leurs inscriptions
-3. Gestion des années scolaires, niveaux, classes et séries
-4. Gestion des enseignants et du personnel
-5. Suivi des présences, absences et retards
-6. Saisie des notes et calcul des moyennes
-7. Suivi simple des frais scolaires et paiements
-8. Tableau de bord et rapports essentiels
+- Authentification JWT, initialisation du premier administrateur, changement de mot de passe et gestion des rôles/utilisateurs.
+- Gestion des élèves, responsables, inscriptions, progressions, transferts, départs et archivage.
+- Organisation pédagogique, affectations, périodes, évaluations, saisie et validation des notes.
+- Prévisualisation et publication des bulletins trimestriels et annuels.
+- Classements et workflow des conseils de classe.
+- Présences, retards et suivi disciplinaire.
+- Emplois du temps, salles, compositions, examens blancs et émargement.
+- Barèmes, créances, paiements partiels, reçus et annulations traçables.
+- Administration du profil établissement et des années scolaires.
 
-Les niveaux, séries, matières, coefficients et années scolaires doivent être configurables par établissement. Les règles de calcul des moyennes et bulletins seront définies selon les paramètres pédagogiques retenus par le lycée, sans imposer arbitrairement une formule unique.
+Les documents scolaires imprimables (procès-verbaux, convocations, attestations, certificats et bulletins PDF) ont été volontairement différés. Le téléversement du logo depuis l'interface n'est pas encore disponible.
 
-## Rôles de départ
+## Fonctionnement local
 
-- **ADMIN** : configuration et administration de l'application
-- **DIRECTEUR** : supervision et consultation des données de l'établissement
-- **SECRETAIRE** : inscriptions et dossiers des élèves
-- **SURVEILLANT** : présences, absences et retards
-- **COMPTABLE** : frais scolaires, paiements et reçus
-- **ENSEIGNANT** : saisie des notes et suivi pédagogique
+Le serveur de l'établissement héberge l'API, PostgreSQL et l'interface web. Les postes accèdent à l'application par navigateur sur le réseau local. Internet n'est pas requis pour les opérations courantes après préparation et chargement des images Docker.
 
-Les autorisations seront contrôlées côté backend. Masquer une page dans React ne constitue pas une protection suffisante.
+« Hors ligne » signifie sans Internet, mais avec le serveur local et le LAN disponibles. Si le serveur ou le réseau local tombe, les opérations nécessitant la base centrale sont interrompues ; aucune synchronisation multi-postes différée n'est prétendue.
 
-## Structure cible du dépôt
+## Documentation
 
-```text
-Astra-School/
-├── backend/
-│   ├── src/main/java/.../
-│   │   ├── config/
-│   │   ├── controller/
-│   │   ├── dto/
-│   │   ├── entity/
-│   │   ├── repository/
-│   │   ├── security/
-│   │   ├── service/
-│   │   └── exception/
-│   └── src/main/resources/
-└── frontend/
-    └── src/
-        ├── api/
-        ├── components/
-        ├── layouts/
-        ├── pages/
-        ├── routes/
-        ├── types/
-        └── utils/
-```
+- [Cahier des charges](docs/CAHIER_DES_CHARGES.md)
+- [Architecture technique](docs/ARCHITECTURE.md)
+- [Modèle de données](docs/DATABASE.md)
+- [Matrice des rôles et permissions](docs/MATRICE-ROLES-PERMISSIONS.md)
+- [Déploiement hors ligne — Windows 10/11](docs/DEPLOIEMENT-WINDOWS-10-11.md)
+- [Déploiement hors ligne — guide générique](docs/DEPLOIEMENT-HORS-LIGNE.md)
+- [API d'administration](docs/API-ADMINISTRATION.md)
+- [API des années scolaires](docs/API-ANNEES-SCOLAIRES.md)
 
-## Principes de conception
+## Démarrage en développement
 
-- Interface en français et adaptée aux écrans mobiles et ordinateurs.
-- Données propres à un établissement dans la première version.
-- Contrôle des rôles et permissions côté serveur.
-- Validation des données côté frontend et backend.
-- Pas de suppression physique des données scolaires sensibles sans règle métier explicite.
-- Configuration par variables d'environnement ; aucun secret ne doit être versionné.
-- Prévoir un fonctionnement sur réseau local. Le mode hors ligne complet et la synchronisation seront étudiés séparément avant d'être annoncés comme disponibles.
+Créer un fichier \`.env\` à partir de \`.env.example\`, remplacer les secrets et lancer :
 
-## Plan de réalisation
+\`\`\`bash
+docker compose up -d
+\`\`\`
 
-### Phase 1 — Fondations
-Structure du backend et du frontend, configuration PostgreSQL, gestion des erreurs, authentification et rôles.
-
-### Phase 2 — Scolarité
-Années scolaires, classes, séries, matières, élèves et inscriptions.
-
-### Phase 3 — Vie scolaire et pédagogie
-Présences, notes, calcul des moyennes et bulletins.
-
-### Phase 4 — Comptabilité simple
-Frais scolaires, paiements, reçus et suivi des soldes.
-
-### Phase 5 — Finalisation
-Tableaux de bord, tests, documentation et préparation au déploiement.
+Pour une installation hors ligne, il faut d'abord construire les images sur une machine de préparation et les exporter ; suivre [le guide de déploiement](docs/DEPLOIEMENT-HORS-LIGNE.md).
 
 ## État du projet
 
-Le dépôt démarre avec cette spécification. Les fonctionnalités seront développées progressivement et validées par étapes.
+La branche \`feature/fondations-astra-school\` contient les fondations backend et les interfaces métier principales. Les workflows CI servent à vérifier la compilation et la préparation technique des livrables. La recette fonctionnelle avec les utilisateurs de l'établissement reste une étape de mise en service, distincte du développement. Le déploiement sur le matériel réel, les tests de recette avec les utilisateurs du lycée, la procédure de sauvegarde/restauration en conditions réelles et le module documentaire restent à valider ou à réaliser.
